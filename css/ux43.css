@@ -1,4 +1,4 @@
-/* PrintKiosk pk-20261216-r6 connector setup status refinements */
+/* PrintKiosk pk-20261216-r7 connector setup status refinements */
 .pk-state.is-error{background:#fff0eb;color:#b6402e}
 html[data-theme="dark"] .pk-state.is-error{background:#472a25;color:#ffb19e}
 .pk-phone-role-card{max-width:100%;overflow-wrap:anywhere}

@@ -1,12 +1,12 @@
 /* PrintKiosk static-shell cache. Authenticated Supabase/API responses are never cached. */
-const BUILD = 'pk-20261216-r6';
+const BUILD = 'pk-20261216-r7';
 const CACHE_NAME = `printkiosk-shell-${BUILD}`;
 const V = `?v=${BUILD}`;
 const APP_SHELL = [
   './', './index.html', './customer.html', './connect.html', './approve.html', './manifest.webmanifest',
-  `./css/v4.css${V}`, `./css/themes.css${V}`, `./css/styles.css${V}`, `./css/components.css${V}`, `./css/responsive.css${V}`, `./css/polish.css${V}`, `./css/stability.css${V}`, `./css/ux32.css${V}`, `./css/ux41.css${V}`, `./css/ux42.css${V}`, `./css/ux43.css${V}`, `./css/ux44.css${V}`, `./css/ux45.css${V}`, `./css/rebuild.css${V}`, `./css/customer.css${V}`, `./css/theme-system.css${V}`, `./css/customer-experience.css${V}`,
+  `./css/v4.css${V}`, `./css/themes.css${V}`, `./css/styles.css${V}`, `./css/components.css${V}`, `./css/responsive.css${V}`, `./css/polish.css${V}`, `./css/stability.css${V}`, `./css/ux32.css${V}`, `./css/ux41.css${V}`, `./css/ux42.css${V}`, `./css/ux43.css${V}`, `./css/ux44.css${V}`, `./css/ux45.css${V}`, `./css/rebuild.css${V}`, `./css/customer.css${V}`, `./css/theme-system.css${V}`, `./css/customer-experience.css${V}`, `./css/experience-v7.css${V}`,
   `./js/app.js${V}`, `./js/customer.js${V}`, `./js/theme-controls.js${V}`, `./js/pair-connect.js${V}`, `./js/pair-approve.js${V}`, `./js/qrcode.js${V}`, `./js/auth-bridge.js${V}`, `./js/config.js${V}`, `./js/supabase.js${V}`,
-  `./js/auth/auth-service.js${V}`, `./js/services/database-diagnostics.js${V}`,
+  `./js/auth/auth-service.js${V}`, `./js/device-role.js${V}`, `./js/services/database-diagnostics.js${V}`,
   `./js/components/toast.js${V}`, `./js/utils/dom.js${V}`,
   `./agent/PrintKiosk-Agent.ps1${V}`,
   './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/logo/printkiosk-mark.svg'

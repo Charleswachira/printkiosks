@@ -5,7 +5,7 @@
  */
 export const APP_CONFIG = Object.freeze({
   appName: 'PrintKiosk',
-  appVersion: 'pk-20261216-r6',
+  appVersion: 'pk-20261216-r7',
   currency: 'KES',
   supabaseUrl: 'https://ptkstyazbtzjqfcglunu.supabase.co',
   // Public publishable key. RLS is still required for all application data access; never place a secret/service-role key here.

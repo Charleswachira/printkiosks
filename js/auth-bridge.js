@@ -50,7 +50,11 @@
     if (/email address not authorized|email_address_not_authorized/i.test(raw)) return 'Supabase has email confirmation enabled but its default email service only sends to project team addresses. Configure custom SMTP or temporarily disable email confirmation for controlled testing.';
     if (/over_email_send_rate_limit|email rate limit exceeded/i.test(raw)) return 'Supabase reached its email sending limit. Wait for the limit to reset or configure custom SMTP.';
     if (/signups? not allowed|signups? disabled|signup_disabled/i.test(raw)) return 'New registrations are disabled in Supabase Auth. Enable Allow new users to sign up in Authentication settings.';
-    if (/provider is not enabled|unsupported provider|google.*disabled/i.test(raw)) return 'Google sign-in is not enabled in Supabase Auth yet. Add your Google OAuth Client ID and secret in Authentication → Sign In / Providers.';
+    if (/provider is not enabled|unsupported provider|google.*disabled/i.test(raw)) return 'Google sign-in is not enabled in Supabase yet. Enable Authentication → Sign In / Providers → Google and add the Google Web Client ID and Client Secret.';
+    if (/redirect_uri_mismatch|redirect uri mismatch/i.test(raw)) return 'Google rejected the Supabase callback URL. In Google Cloud, add the exact Supabase callback shown under Google sign-in setup below as an Authorized redirect URI.';
+    if (/origin_mismatch|origin mismatch/i.test(raw)) return 'Google rejected this website origin. Add the current website origin shown below to the OAuth client’s Authorized JavaScript origins.';
+    if (/invalid_client|unauthorized_client|client authentication failed/i.test(raw)) return 'Google OAuth credentials are missing or incorrect. Check that the Web Client ID and Client Secret in Supabase exactly match the Google Cloud OAuth client.';
+    if (/access_denied/i.test(raw)) return 'Google sign-in was cancelled or access was denied. Try again and complete the Google consent screen.';
     if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(raw)) return 'Supabase rejected the return address. Add this exact Netlify URL to Authentication → URL Configuration → Redirect URLs.';
     if (/rate limit|too many requests/i.test(raw)) return 'Too many attempts. Wait a little before trying again.';
     if (/invalid api key/i.test(raw)) return 'Supabase rejected the public API key. Check that the project URL and public key belong together.';
@@ -60,9 +64,9 @@
   async function authModules() {
     if (!clientPromise) {
       clientPromise = (async () => {
-        const sdk = await import('./supabase.js?v=pk-20261216-r6');
+        const sdk = await import('./supabase.js?v=pk-20261216-r7');
         await sdk.initializeSupabase();
-        const auth = await import('./auth/auth-service.js?v=pk-20261216-r6');
+        const auth = await import('./auth/auth-service.js?v=pk-20261216-r7');
         return auth;
       })().catch(error => { clientPromise = null; throw error; });
     }
@@ -149,6 +153,8 @@
       const auth = await authModules();
       await auth.signInWithGoogle();
       if (feedbackNode) feedbackNode.textContent = 'Opening Google sign-in…';
+      // Supabase signInWithOAuth performs the browser redirect itself. Do not
+      // navigate a second time here; doing so can race the SDK redirect.
     } catch (error) {
       if (feedbackNode) { feedbackNode.textContent = friendly(error); feedbackNode.classList.add('is-error'); }
       button.disabled = false;
@@ -164,6 +170,10 @@
     handle(form);
   }, true);
   window.__PRINTKIOSK_AUTH_BRIDGE_LOADED__ = true;
+  const originNode = $('google-app-origin');
+  const returnNode = $('google-app-return');
+  if (originNode) originNode.textContent = window.location.origin;
+  if (returnNode) returnNode.textContent = new URL('./index.html', window.location.href).toString();
 
   window.addEventListener('error', event => {
     if (window.__PRINTKIOSK_APP_BOOTED__) return;

@@ -1,11 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261216-r6';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261216-r7';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261216-r6';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261216-r6';
-import { showToast } from './components/toast.js?v=pk-20261216-r6';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261216-r6';
+} from './auth/auth-service.js?v=pk-20261216-r7';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261216-r7';
+import { showToast } from './components/toast.js?v=pk-20261216-r7';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261216-r7';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261216-r7';
 
 const state = {
   user: null,
@@ -21,6 +22,44 @@ const state = {
 const DEFAULT_ORGANIZATION_SETTINGS = Object.freeze({
   customer_uploads_enabled: true, max_upload_mb: 20, business_phone: '', business_email: '', timezone: 'Africa/Nairobi'
 });
+
+const USER_PREFERENCES_KEY = 'printkiosk-user-preferences-v1';
+const DEFAULT_USER_PREFERENCES = Object.freeze({
+  density: 'comfortable',
+  reducedMotion: false,
+  highContrast: false,
+  defaultRoute: 'dashboard',
+  refreshSeconds: 0
+});
+let userPreferenceRefreshTimer = null;
+function readUserPreferences() {
+  try { return { ...DEFAULT_USER_PREFERENCES, ...JSON.parse(localStorage.getItem(USER_PREFERENCES_KEY) || '{}') }; }
+  catch { return { ...DEFAULT_USER_PREFERENCES }; }
+}
+function saveUserPreference(key, value) {
+  const current = readUserPreferences();
+  const allowed = new Set(Object.keys(DEFAULT_USER_PREFERENCES));
+  if (!allowed.has(key)) return current;
+  current[key] = value;
+  try { localStorage.setItem(USER_PREFERENCES_KEY, JSON.stringify(current)); } catch { /* Keep this session usable. */ }
+  applyUserPreferences();
+  return current;
+}
+function applyUserPreferences() {
+  const prefs = readUserPreferences();
+  document.documentElement.dataset.density = prefs.density === 'compact' ? 'compact' : 'comfortable';
+  document.documentElement.dataset.reducedMotion = String(Boolean(prefs.reducedMotion));
+  document.documentElement.dataset.highContrast = String(Boolean(prefs.highContrast));
+  if (userPreferenceRefreshTimer) { clearInterval(userPreferenceRefreshTimer); userPreferenceRefreshTimer = null; }
+  const seconds = Number(prefs.refreshSeconds || 0);
+  if (state.user && seconds >= 30 && seconds <= 300) {
+    userPreferenceRefreshTimer = window.setInterval(async () => {
+      if (!state.user || document.visibilityState !== 'visible' || state.loadingWorkspace) return;
+      try { await loadWorkspaceData(state.selectedOrg?.id); renderCurrentRoute(); }
+      catch (error) { console.info('Scheduled workspace refresh skipped:', error?.message || error); }
+    }, seconds * 1000);
+  }
+}
 
 const ROUTES = {
   dashboard: { title: 'Overview', eyebrow: 'BUSINESS OVERVIEW', heading: 'Operational overview', description: 'A clear view of your PrintKiosk foundation and the systems connected to it.' },
@@ -73,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r6', location.href).href;
+  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r7', location.href).href;
   const urlBytes = new TextEncoder().encode(scriptUrl);
   let binary = '';
   for (const byte of urlBytes) binary += String.fromCharCode(byte);
@@ -125,20 +164,7 @@ function downloadConnectorRepair(agentId) {
 }
 
 function isAdminPhoneDevice() {
-  try { const forcedRole = localStorage.getItem('printkiosk-device-role'); if (forcedRole === 'phone') return true; if (forcedRole === 'laptop') return false; } catch { /* Continue with browser detection. */ }
-  const ua = navigator.userAgent || '';
-  const platform = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${ua}`;
-  const uaMobile = navigator.userAgentData?.mobile === true;
-  const knownMobile = /Android|iPhone|iPod|iPad|Windows Phone|Mobile Safari/i.test(ua);
-  // iPadOS can request a desktop browser user-agent. Treat its multi-touch
-  // Macintosh profile as the admin tablet, while keeping touch-screen Windows
-  // shop computers in laptop mode.
-  const ipadDesktopMode = /Macintosh|MacIntel/i.test(platform) && Number(navigator.maxTouchPoints || 0) > 1;
-  if (ipadDesktopMode) return true;
-  const knownDesktop = /Windows NT|Win32|Win64|Macintosh|MacIntel|X11|Linux x86_64|CrOS/i.test(platform);
-  if (knownDesktop && !/Android|iPhone|iPod|iPad|Windows Phone/i.test(ua)) return false;
-  if (uaMobile && knownDesktop) return false;
-  return Boolean(uaMobile || knownMobile);
+  return detectPrintKioskDeviceRole().role === 'phone';
 }
 
 function setFeedback(selector, message = '', type = '') {
@@ -170,7 +196,10 @@ function friendlyAuthError(error) {
   if (/email address not authorized|email_address_not_authorized/i.test(message)) return 'Supabase email confirmation is using its restricted default mail service. Configure custom SMTP or temporarily disable confirmation for controlled testing.';
   if (/over_email_send_rate_limit|email rate limit exceeded/i.test(message)) return 'Supabase reached its email sending limit. Wait for it to reset or configure custom SMTP.';
   if (/signups? not allowed|signups? disabled|signup_disabled/i.test(message)) return 'New registrations are disabled in Supabase Auth. Enable Allow new users to sign up.';
-  if (/provider is not enabled|unsupported provider|google.*disabled/i.test(message)) return 'Google sign-in is not enabled in Supabase Auth. Add the Google OAuth Client ID and secret first.';
+  if (/provider is not enabled|unsupported provider|google.*disabled/i.test(message)) return 'Google sign-in is not enabled in Supabase. Enable Google in Authentication → Sign In / Providers and add the Google Web Client ID and Client Secret.';
+  if (/redirect_uri_mismatch|redirect uri mismatch/i.test(message)) return 'Google rejected the Supabase callback URL. Add the exact project callback URL to the Google OAuth client’s Authorized redirect URIs.';
+  if (/origin_mismatch|origin mismatch/i.test(message)) return 'Google rejected this website origin. Add this PrintKiosk site origin to the Google OAuth client’s Authorized JavaScript origins.';
+  if (/invalid_client|unauthorized_client/i.test(message)) return 'Google OAuth Client ID or Client Secret is invalid. Compare the values in Google Cloud and Supabase.';
   if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(message)) return 'Supabase rejected the return URL. Add the exact Netlify URL to Auth → URL Configuration → Redirect URLs.';
   if (/rate limit/i.test(message)) return 'Too many attempts. Wait a little before trying again.';
   if (/invalid api key/i.test(message)) return 'Supabase rejected the public API key. The app is using the active legacy anon key; verify that the project URL and key belong to the same project.';
@@ -285,7 +314,9 @@ function showApp(user) {
   setText('#sidebar-avatar', initials);
   setText('#topbar-account', initials);
   updateConnectionStatus();
-  const desiredRoute = location.hash.replace('#', '') || 'dashboard';
+  applyUserPreferences();
+  const prefs = readUserPreferences();
+  const desiredRoute = location.hash.replace('#', '') || prefs.defaultRoute || 'dashboard';
   navigateTo(ROUTES[desiredRoute] ? desiredRoute : 'dashboard', false);
   loadWorkspaceData().then(() => renderCurrentRoute());
 }
@@ -949,8 +980,8 @@ function renderPrinters(){
   const adminPhone=isAdminPhoneDevice();
   const portalForm=`<form class="inline-portal-form" data-form="portal-url"><div><b>Customer upload website</b><small>Customer QR labels open this public HTTPS address.</small></div><input name="portal_url" type="url" inputmode="url" placeholder="https://your-printkiosk-site.netlify.app" value="${esc(portalBase)}" required><button type="submit" class="button button-secondary">Save address</button></form>`;
   const roleGuide=adminPhone
-    ? `<section class="pk-role-banner pk-role-phone"><div class="pk-role-icon">ADMIN<br>PHONE</div><div><span class="eyebrow">DEVICE ROLE · ADMIN PHONE / SCANNER</span><h2>Use this phone to approve shop laptops and manage your business.</h2><p>Open the Camera app and scan the <strong>temporary staff-pairing QR</strong> displayed on the shop laptop. Check the computer name, choose the correct business and shop, then approve it. This phone does not create the pairing code. Customers never use this QR.</p><div class="pk-role-steps"><span>1 · Laptop displays temporary QR</span><span>2 · Admin phone scans</span><span>3 · Admin approves laptop</span></div><button type="button" class="button button-secondary button-small" data-device-role="laptop">Change this device to shop-laptop mode</button></div></section>`
-    : `<section class="pk-role-banner pk-role-laptop"><div class="pk-role-icon">SHOP<br>LAPTOP</div><div><span class="eyebrow">DEVICE ROLE · SHOP LAPTOP / QR DISPLAY</span><h2>Use this computer to display the one-time staff-pairing QR and run the printer connector.</h2><p>Choose the correct shop and press <strong>Create pairing QR on this laptop</strong>. Your admin phone scans and approves this computer. After pairing, this laptop detects the real printers and sends accepted print jobs to them. It does not approve itself.</p><button type="button" class="button button-secondary button-small" data-device-role="phone">Change this device to admin-phone mode</button></div></section>`;
+    ? `<section class="pk-role-banner pk-role-phone"><div class="pk-role-icon">ADMIN<br>PHONE</div><div><span class="eyebrow">DEVICE ROLE · ADMIN PHONE / SCANNER</span><h2>Use this phone to approve shop laptops and manage your business.</h2><p>Open the Camera app and scan the <strong>temporary staff-pairing QR</strong> displayed on the shop laptop. Check the computer name, choose the correct business and shop, then approve it. This phone does not create the pairing code. Customers never use this QR.</p><div class="pk-role-steps"><span>1 · Laptop displays temporary QR</span><span>2 · Admin phone scans</span><span>3 · Admin approves laptop</span></div><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="laptop">Use shop-laptop mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`
+    : `<section class="pk-role-banner pk-role-laptop"><div class="pk-role-icon">SHOP<br>LAPTOP</div><div><span class="eyebrow">DEVICE ROLE · SHOP LAPTOP / QR DISPLAY</span><h2>Use this computer to display the one-time staff-pairing QR and run the printer connector.</h2><p>Choose the correct shop and press <strong>Create pairing QR on this laptop</strong>. Your admin phone scans and approves this computer. After pairing, this laptop detects the real printers and sends accepted print jobs to them. It does not approve itself.</p><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="phone">Use admin-phone mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`;
   const shops=state.locations.map(location=>{
     const stationIds=new Set(getShopStations(location.id).map(item=>item.id));
     const agents=state.agents.filter(agent=>stationIds.has(agent.station_id)).sort((a,b)=>(validTimestamp(b.last_seen_at)?.getTime()||0)-(validTimestamp(a.last_seen_at)?.getTime()||0));
@@ -1086,7 +1117,20 @@ function renderSettings() {
   const prefs = { ...DEFAULT_ORGANIZATION_SETTINGS, ...(state.organizationSettings || {}) };
   const manager = isWorkspaceManager();
   const disabled = manager ? '' : 'disabled';
+  const userPrefs = readUserPreferences();
   const toggle = (name, title, description, value) => `<label class="setting-toggle-row"><span class="setting-toggle-copy"><b>${title}</b><small>${description}</small></span><span class="setting-switch"><input type="checkbox" name="${name}" ${value ? 'checked' : ''} ${disabled}><i aria-hidden="true"></i></span></label>`;
+  const appearance = `<section class="settings-feature-card"><div class="settings-feature-heading"><span class="settings-feature-icon">◐</span><div><h3>Appearance & accessibility</h3><p>These preferences apply to this browser and sync across PrintKiosk pages on this device.</p></div></div>
+    <div class="settings-preference-row"><div><b>Colour theme</b><small>Choose a comfortable theme for the dashboard, customer portal and pairing screens.</small></div><div class="settings-theme-options"><button type="button" class="settings-theme-choice" data-user-theme="light" aria-pressed="${(document.documentElement.dataset.theme||'light')==='light'}"><span class="theme-swatch theme-swatch-light"></span>Light</button><button type="button" class="settings-theme-choice" data-user-theme="dark" aria-pressed="${document.documentElement.dataset.theme==='dark'}"><span class="theme-swatch theme-swatch-dark"></span>Dark</button></div></div>
+    <label class="settings-preference-row"><span><b>Interface density</b><small>Compact mode fits more orders and records on screen.</small></span><select data-user-pref="density"><option value="comfortable" ${userPrefs.density==='comfortable'?'selected':''}>Comfortable</option><option value="compact" ${userPrefs.density==='compact'?'selected':''}>Compact</option></select></label>
+    <label class="settings-preference-row"><span><b>Reduce motion</b><small>Reduce animated transitions and movement throughout the dashboard.</small></span><input type="checkbox" data-user-pref="reducedMotion" ${userPrefs.reducedMotion?'checked':''}></label>
+    <label class="settings-preference-row"><span><b>High contrast</b><small>Increase text and border contrast for easier reading.</small></span><input type="checkbox" data-user-pref="highContrast" ${userPrefs.highContrast?'checked':''}></label>
+  </section>`;
+  const workflow = `<section class="settings-feature-card"><div class="settings-feature-heading"><span class="settings-feature-icon">⌘</span><div><h3>Daily workflow</h3><p>Choose what opens first and how often the dashboard refreshes live business data.</p></div></div>
+    <label class="settings-preference-row"><span><b>Startup page</b><small>The page PrintKiosk opens after sign-in when no direct link is supplied.</small></span><select data-user-pref="defaultRoute"><option value="dashboard" ${userPrefs.defaultRoute==='dashboard'?'selected':''}>Overview</option><option value="printers" ${userPrefs.defaultRoute==='printers'?'selected':''}>Devices & QR</option><option value="jobs" ${userPrefs.defaultRoute==='jobs'?'selected':''}>Print orders</option><option value="performance" ${userPrefs.defaultRoute==='performance'?'selected':''}>Performance</option></select></label>
+    <label class="settings-preference-row"><span><b>Automatic dashboard refresh</b><small>Refreshes business records while this page is visible. Does not trigger duplicate print jobs.</small></span><select data-user-pref="refreshSeconds"><option value="0" ${Number(userPrefs.refreshSeconds)===0?'selected':''}>Off</option><option value="30" ${Number(userPrefs.refreshSeconds)===30?'selected':''}>Every 30 seconds</option><option value="60" ${Number(userPrefs.refreshSeconds)===60?'selected':''}>Every minute</option><option value="120" ${Number(userPrefs.refreshSeconds)===120?'selected':''}>Every 2 minutes</option><option value="300" ${Number(userPrefs.refreshSeconds)===300?'selected':''}>Every 5 minutes</option></select></label>
+    <div class="settings-shortcut-tip"><kbd>Ctrl</kbd> + <kbd>K</kbd><span>Open the PrintKiosk quick command menu from anywhere in the dashboard.</span></div>
+    <button type="button" class="button button-secondary" data-user-pref-reset>Restore personal defaults</button>
+  </section>`;
   const profileForm = `<form class="operation-form settings-form" data-form="organization-settings">
     <div class="settings-section-head"><span class="settings-section-icon">B</span><div><h3>Business contact & regional settings</h3><p>These details belong to the selected business and are kept separate from your other businesses.</p></div></div>
     <div class="form-grid settings-form-grid">
@@ -1094,28 +1138,22 @@ function renderSettings() {
       <label class="field-label" for="setting-business-email">Business email<input id="setting-business-email" name="business_email" type="email" maxlength="160" placeholder="orders@example.co.ke" value="${esc(prefs.business_email || '')}" ${disabled}></label>
       <label class="field-label" for="setting-timezone">Business time zone<select id="setting-timezone" name="timezone" ${disabled}><option value="Africa/Nairobi" ${prefs.timezone === 'Africa/Nairobi' ? 'selected' : ''}>East Africa Time · Nairobi</option><option value="Africa/Kampala" ${prefs.timezone === 'Africa/Kampala' ? 'selected' : ''}>East Africa Time · Kampala</option><option value="UTC" ${prefs.timezone === 'UTC' ? 'selected' : ''}>UTC</option></select></label>
     </div>
-    <div class="settings-section-head settings-section-spaced"><span class="settings-section-icon">C</span><div><h3>Customer portal</h3><p>Control whether people can submit new PDF print requests through this business's printer QR labels.</p></div></div>
-    ${toggle('customer_uploads_enabled','Accept customer PDF uploads','When disabled, existing tracking links still work, but new uploads are blocked by the database.',prefs.customer_uploads_enabled !== false)}
+    <div class="settings-section-head settings-section-spaced"><span class="settings-section-icon">C</span><div><h3>Customer portal controls</h3><p>Control the public PDF order experience for this business.</p></div></div>
+    ${toggle('customer_uploads_enabled','Accept customer PDF uploads','When disabled, new uploads are blocked by the database while existing tracking links remain available.',prefs.customer_uploads_enabled !== false)}
     <label class="field-label settings-limit-label" for="setting-max-upload">Maximum customer PDF size<select id="setting-max-upload" name="max_upload_mb" ${disabled}>${[5,10,15,20].map(n=>`<option value="${n}" ${Number(prefs.max_upload_mb || 20)===n?'selected':''}>${n} MB</option>`).join('')}</select><small class="hint">This business limit cannot exceed the private PDF bucket's 20 MB maximum.</small></label>
-    <div class="settings-safety-box"><b>Protected print controls</b><p>Staff review, payment verification and physical printer test checks remain mandatory. These safeguards cannot be switched off from this page, because the print queue enforces them in the database.</p></div>
+    <div class="settings-safety-box"><b>Protected print controls</b><p>Payment verification, staff review and physical printer testing remain mandatory and cannot be switched off here.</p></div>
     ${state.settingsError ? `<div class="notice is-error">Business settings could not be read: ${esc(state.settingsError)}</div>` : ''}
-    ${manager ? '<div class="settings-save-row"><span class="settings-save-note">Changes apply only to this business.</span><button class="button button-primary" type="submit">Save business settings</button></div>' : '<div class="notice">You can view these settings, but only a business owner or manager can change them.</div>'}
+    ${manager ? '<div class="settings-save-row"><span class="settings-save-note">Business controls apply to every authorised staff member in this workspace.</span><button class="button button-primary" type="submit">Save business settings</button></div>' : '<div class="notice">You can view these settings, but only a business owner or manager can change them.</div>'}
   </form>`;
   const choices=[
-    ['businesses','Business profile','Business identity, shops and business details.'],
-    ['locations','Shops & locations','Manage physical locations and their addresses.'],
-    ['printers','Computers, printers & QR','Laptop pairing, printer discovery, testing and customer QR cards.'],
-    ['pricing','Prices','Customer-facing black-and-white and colour rates.'],
-    ['performance','Stock & costs','Paper stock, running costs and printer contribution estimates.'],
-    ['team','Team & permissions','Staff access and business roles.'],
-    ['jobs','Print orders','Review uploaded PDFs, verify payment and release jobs.'],
-    ['payments','Payments','Track Daraja STK requests, provider receipts and cash confirmations.'],
-    ['audit','Activity log','Review important business changes.'],
-    ['account','My account','Personal profile, sign-in and sessions.']
+    ['businesses','Business profile','Identity and ownership'],['locations','Shops & locations','Physical locations'],['printers','Devices & QR','Computers and printer setup'],
+    ['pricing','Prices','Rates and price profiles'],['performance','Stock & costs','Consumables and cost records'],['team','Team & permissions','Staff roles'],
+    ['jobs','Print orders','Customer orders'],['payments','Payments','M-Pesa and cash reconciliation'],['audit','Activity log','Business activity'],['account','My account','Personal profile and sign-in']
   ];
-  const links=`<section class="settings-link-grid">${choices.map(([route,title,detail],index)=>`<button type="button" class="settings-link-card" data-route="${route}"><span class="settings-link-number">${String(index+1).padStart(2,'0')}</span><span><b>${title}</b><small>${detail}</small></span><i aria-hidden="true">↗</i></button>`).join('')}</section>`;
-  return heading('Settings','BUSINESS CONTROL CENTRE','Saved preferences, operational safeguards and shortcuts for the selected business.',routeButton('dashboard','Back to overview'))+workspaceNotice()+profileForm+panel('Manage your workspace','Open the dedicated page for each part of the business.',links)+`<div class="notice settings-payment-note"><b>Payment safety:</b> an order is only printable after an authorised staff member verifies payment. Daraja STK payments are verified on the server before a job is released. Automatic refunds are not included.</div>`;
+  const links=`<section class="settings-link-grid">${choices.map(([route,title,detail])=>`<button type="button" class="settings-link-card" data-route="${route}"><span><b>${title}</b><small>${detail}</small></span><i aria-hidden="true">→</i></button>`).join('')}</section>`;
+  return heading('Settings','YOUR WORKSPACE, YOUR WAY','Control how PrintKiosk looks, behaves and handles customer orders.',routeButton('dashboard','Back to overview'))+workspaceNotice()+`<div class="settings-feature-grid">${appearance}${workflow}</div>`+panel('Business rules','Contact details and customer portal behaviour',profileForm)+panel('Business administration','Open the operational area you need. These pages contain the relevant records and controls.',links)+`<div class="notice settings-payment-note"><b>Payment safety:</b> orders are released only after authorised payment verification. Daraja STK payments are verified server-side before a print job can be dispatched.</div>`;
 }
+
 function renderReadOnly(route) {
   if(route==='payments') {
     const providerPaid = state.paymentAttempts.filter(attempt=>attempt.status==='paid');
@@ -1728,8 +1766,39 @@ async function updateJobStatus(id,status,select) {
   finally{select.disabled=false;}
 }
 
+const QUICK_COMMANDS = [
+  ['dashboard','Overview','See today's shop activity'],['printers','Devices & QR','Connect laptops and manage printer QR labels'],
+  ['jobs','Print orders','Review customer PDFs and dispatch work'],['businesses','Business profile','Manage your business and shops'],
+  ['pricing','Prices','Change customer print rates'],['performance','Performance','Review stock and printer costs'],
+  ['team','Team access','Manage staff permissions'],['payments','Payments','Review M-Pesa attempts and receipts'],
+  ['settings','Settings','Appearance and workspace preferences'],['account','My account','Profile and sign out'],['audit','Activity log','Review important business actions']
+];
+function closeCommandPalette() { document.querySelector('#pk-command-palette')?.remove(); }
+function openCommandPalette() {
+  if (!state.user) return;
+  closeCommandPalette();
+  const modal=document.createElement('div'); modal.id='pk-command-palette'; modal.className='pk-command-backdrop';
+  modal.innerHTML=`<section class="pk-command-dialog" role="dialog" aria-modal="true" aria-labelledby="pk-command-title"><div class="pk-command-head"><div><small>PRINTKIOSK QUICK LAUNCHER</small><h2 id="pk-command-title">Where do you want to go?</h2></div><button type="button" class="icon-button" data-command-close aria-label="Close">×</button></div><input id="pk-command-search" type="search" placeholder="Search orders, devices, settings…" autocomplete="off"><div class="pk-command-list">${QUICK_COMMANDS.map(([route,title,detail],index)=>`<button type="button" class="pk-command-item" data-command-route="${route}" data-command-search="${(title+' '+detail).toLowerCase()}"><span class="pk-command-index">${String(index+1).padStart(2,'0')}</span><span><b>${title}</b><small>${detail}</small></span><kbd>↵</kbd></button>`).join('')}</div><footer><span><kbd>Esc</kbd> Close</span><span><kbd>Ctrl</kbd> <kbd>K</kbd> Open launcher</span></footer></section>`;
+  document.body.append(modal);
+  const input=modal.querySelector('#pk-command-search'); input.focus();
+  modal.addEventListener('input',event=>{ if(event.target!==input)return; const query=input.value.trim().toLowerCase(); modal.querySelectorAll('[data-command-route]').forEach(item=>item.classList.toggle('is-hidden',!item.dataset.commandSearch.includes(query))); });
+  modal.addEventListener('click',event=>{ if(event.target===modal||event.target.closest('[data-command-close]')) closeCommandPalette(); const item=event.target.closest('[data-command-route]'); if(item){const route=item.dataset.commandRoute;closeCommandPalette();navigateTo(route);} });
+  modal.addEventListener('keydown',event=>{ if(event.key==='Escape'){event.preventDefault();closeCommandPalette();} if(event.key==='Enter'){const first=[...modal.querySelectorAll('[data-command-route]')].find(item=>!item.classList.contains('is-hidden')); if(first){event.preventDefault();first.click();}} });
+}
+function applyPreferenceControl(control) {
+  const key=control.dataset.userPref;
+  if(!key)return;
+  let value=control.type==='checkbox'?control.checked:control.value;
+  if(key==='refreshSeconds') value=Number(value);
+  saveUserPreference(key,value);
+  showToast('Personal preference saved on this device.','success');
+  if(key==='density'||key==='highContrast'||key==='reducedMotion') renderCurrentRoute();
+}
+
 function bindEvents() {
   document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openCommandPalette(); return; }
+    if (event.key === 'Escape') closeCommandPalette();
     if (event.key === 'Escape' && document.querySelector('#printkiosk-qr-modal')) {
       document.querySelector('#printkiosk-qr-modal')?.remove();
       document.body.classList.remove('qr-printing');
@@ -1741,6 +1810,10 @@ function bindEvents() {
   $('#reset-form')?.addEventListener('submit', handleReset);
   $('#recovery-form')?.addEventListener('submit', handleRecovery);
   document.addEventListener('click', event => {
+    const themeChoice = event.target.closest('[data-user-theme]');
+    if (themeChoice) { setTheme(themeChoice.dataset.userTheme); renderCurrentRoute(); showToast('Colour theme updated across PrintKiosk.','success'); return; }
+    if (event.target.closest('[data-user-pref-reset]')) { try { localStorage.removeItem(USER_PREFERENCES_KEY); } catch { } applyUserPreferences(); renderCurrentRoute(); showToast('Personal preferences restored to defaults.','success'); return; }
+    if (event.target.closest('[data-open-command-palette]')) { openCommandPalette(); return; }
     const openWorkspace = event.target.closest('[data-open-workspace]');
     if (openWorkspace) { switchWorkspace(openWorkspace.dataset.openWorkspace); return; }
     const qrClose=event.target.closest('[data-qr-close]'); if(qrClose || event.target.id==='printkiosk-qr-modal'){document.querySelector('#printkiosk-qr-modal')?.remove();document.body.classList.remove('qr-printing');delete window.__PRINTKIOSK_QR_CARD__;return;}
@@ -1748,7 +1821,7 @@ function bindEvents() {
     const mpesaStart=event.target.closest('[data-mpesa-start]'); if(mpesaStart){openMpesaRequestDialog(mpesaStart.dataset.mpesaStart);return;}
     const mpesaQuery=event.target.closest('[data-mpesa-query]'); if(mpesaQuery){void refreshMpesaPayment(mpesaQuery.dataset.mpesaQuery,mpesaQuery);return;}
     const printerQr=event.target.closest('[data-printer-qr]'); if(printerQr){const row=state.printers.find(x=>x.id===printerQr.dataset.printerQr);if(row)void openPrinterQr(row);return;}
-    const roleOverride=event.target.closest('[data-device-role]'); if(roleOverride){try{localStorage.setItem('printkiosk-device-role',roleOverride.dataset.deviceRole);}catch{} renderCurrentRoute(); showToast(roleOverride.dataset.deviceRole==='phone'?'This browser is now set to admin phone / scanner mode.':'This browser is now set to shop laptop / QR creator mode.','success'); return;}
+    const roleOverride=event.target.closest('[data-device-role]'); if(roleOverride){try{if(roleOverride.dataset.deviceRole==='auto')localStorage.removeItem('printkiosk-device-role');else localStorage.setItem('printkiosk-device-role',roleOverride.dataset.deviceRole);}catch{} renderCurrentRoute(); showToast(roleOverride.dataset.deviceRole==='auto'?'Automatic device detection restored.':roleOverride.dataset.deviceRole==='phone'?'This browser is now set to admin phone / scanner mode.':'This browser is now set to shop laptop / QR creator mode.','success'); return;}
     const repairAgent=event.target.closest('[data-agent-repair]'); if(repairAgent){downloadConnectorRepair(repairAgent.dataset.agentRepair);return;}
     const connectComputer=event.target.closest('[data-connect-computer], [data-reconnect-shop]'); if(connectComputer){const shopId=connectComputer.dataset.connectComputer||connectComputer.dataset.reconnectShop;const url=new URL('connect.html',location.href);url.searchParams.set('business',connectComputer.dataset.organizationId||state.selectedOrg?.id||'');url.searchParams.set('shop',shopId);location.href=url.toString();return;}
     const addShopPrinter=event.target.closest('[data-add-shop-printer]'); if(addShopPrinter){openAddPrinterForShop(addShopPrinter.dataset.addShopPrinter);return;}
@@ -1788,6 +1861,8 @@ function bindEvents() {
     if (event.target.closest('#sidebar-close, #sidebar-backdrop')) closeSidebar();
   });
   document.addEventListener('change', event => {
+    const preferenceControl = event.target.closest('[data-user-pref]');
+    if (preferenceControl) { applyPreferenceControl(preferenceControl); return; }
     const printerMap=event.target.closest('[data-printer-map]'); if(printerMap){mapPrinterToWindows(printerMap.dataset.printerMap,printerMap.value);return;}
     const workspaceSelect = event.target.closest('#workspace-select');
     if (workspaceSelect && workspaceSelect.value) { switchWorkspace(workspaceSelect.value); return; }
@@ -1830,6 +1905,11 @@ async function initializeAuth() {
     return;
   }
 
+  // Surface OAuth provider errors rather than silently dropping the user back at sign-in.
+  const oauthParams = new URLSearchParams(location.search);
+  const oauthError = oauthParams.get('error_description') || oauthParams.get('error');
+  const oauthErrorMessage = oauthError ? (() => { const decoded = (() => { try { return decodeURIComponent(oauthError.replace(/\+/g, ' ')); } catch { return oauthError; } })(); return friendlyAuthError(new Error(decoded)); })() : '';
+  if (oauthErrorMessage) showAuth(oauthErrorMessage);
   // Password reset links return to this page with ?mode=recovery.
   const recoveryMode = new URLSearchParams(location.search).get('mode') === 'recovery';
   if (recoveryMode) state.authView = 'recovery';
@@ -1837,10 +1917,10 @@ async function initializeAuth() {
     const user = await getVerifiedUser();
     if (recoveryMode) showAuth();
     else if (user) showApp(user);
-    else if (!state.user) showAuth();
+    else if (!state.user) showAuth(oauthErrorMessage);
   } catch (error) {
     console.warn('PrintKiosk auth session check failed:', error);
-    showAuth('Your session could not be verified. Check your connection and sign in again.');
+    showAuth(oauthErrorMessage || 'Your session could not be verified. Check your connection and sign in again.');
   }
 
   subscribeToAuthChanges(({ event, session }) => {
@@ -1852,7 +1932,7 @@ async function initializeAuth() {
         return;
       }
       if (event === 'SIGNED_OUT') {
-        state.user = null; state.tables = []; state.authView = 'signin';
+        state.user = null; applyUserPreferences(); state.tables = []; state.authView = 'signin';
         state.organizations = []; state.selectedOrg = null; state.locations = []; state.stations = []; state.printers = [];
         state.prices = []; state.jobs = []; state.agents = []; state.inventory = []; state.printerCosts = []; state.printerProfit = [];
         state.members = []; state.auditLogs = []; state.paymentAttempts = []; state.paymentAttemptsError = ''; state.organizationSettings = {}; state.profile = null; state.workspaceError = ''; state.settingsError = '';
@@ -1875,7 +1955,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261216-r6', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261216-r7', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);
@@ -1884,6 +1964,7 @@ async function registerServiceWorker() {
 
 window.addEventListener('afterprint', () => document.body.classList.remove('qr-printing'));
 initializeTheme();
+applyUserPreferences();
 bindEvents();
 window.__PRINTKIOSK_APP_BOOTED__ = true;
 initializeAuth();

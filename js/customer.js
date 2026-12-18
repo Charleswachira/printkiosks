@@ -1,5 +1,5 @@
-import { APP_CONFIG } from './config.js?v=pk-20261216-r6';
-import { supabase, initializeSupabase } from './supabase.js?v=pk-20261216-r6';
+import { APP_CONFIG } from './config.js?v=pk-20261216-r7';
+import { supabase, initializeSupabase } from './supabase.js?v=pk-20261216-r7';
 
 const host = document.querySelector('#customer-content');
 const params = new URLSearchParams(location.search);

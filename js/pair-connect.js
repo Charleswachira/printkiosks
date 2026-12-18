@@ -1,5 +1,6 @@
-import { APP_CONFIG } from './config.js?v=pk-20261216-r6';
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261216-r6';
+import { APP_CONFIG } from './config.js?v=pk-20261216-r7';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261216-r7';
+import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261216-r7';
 
 const $ = selector => document.querySelector(selector);
 const startButton = $('#start-pairing');
@@ -15,20 +16,8 @@ let installerBlob = null;
 let approvedData = null;
 let downloadBusy = false;
 
-function detectPhoneOrTablet() {
-  try { const forcedRole = localStorage.getItem('printkiosk-device-role'); if (forcedRole === 'phone') return true; if (forcedRole === 'laptop') return false; } catch { /* Continue with browser detection. */ }
-  const ua = navigator.userAgent || '';
-  const platform = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${ua}`;
-  const uaMobile = navigator.userAgentData?.mobile === true;
-  const knownMobile = /Android|iPhone|iPod|iPad|Windows Phone|Mobile Safari/i.test(ua);
-  const ipadDesktopMode = /Macintosh|MacIntel/i.test(platform) && Number(navigator.maxTouchPoints || 0) > 1;
-  if (ipadDesktopMode) return true;
-  const knownDesktop = /Windows NT|Win32|Win64|Macintosh|MacIntel|X11|Linux x86_64|CrOS/i.test(platform);
-  if (knownDesktop && !/Android|iPhone|iPod|iPad|Windows Phone/i.test(ua)) return false;
-  if (uaMobile && knownDesktop) return false;
-  return Boolean(uaMobile || knownMobile);
-}
-const phoneMode = detectPhoneOrTablet();
+const detectedDevice = detectPrintKioskDeviceRole();
+const phoneMode = detectedDevice.role === 'phone';
 const forcePhoneButton = $('#force-phone-mode');
 const forceLaptopButton = $('#force-laptop-mode');
 const roleLabel = $('#device-role-label');
@@ -48,11 +37,15 @@ if (phoneMode) {
 }
 if (forcePhoneButton) {
   forcePhoneButton.classList.toggle('is-hidden', phoneMode);
-  forcePhoneButton.addEventListener('click', () => { try { localStorage.setItem('printkiosk-device-role', 'phone'); } catch { } location.reload(); });
+  forcePhoneButton.addEventListener('click', () => { try { setPrintKioskDeviceRole('phone'); } catch { } location.reload(); });
 }
 if (forceLaptopButton) {
   forceLaptopButton.classList.toggle('is-hidden', !phoneMode);
 }
+const resetRoleButton = $('#reset-device-role');
+if (resetRoleButton) resetRoleButton.addEventListener('click', () => { try { clearPrintKioskDeviceRole(); } catch { } location.reload(); });
+const roleSource = $('#role-detection-source');
+if (roleSource) roleSource.textContent = detectedDevice.source === 'manual' ? 'Role selected manually on this device.' : `Detected from ${detectedDevice.source.replaceAll('-', ' ')} (${detectedDevice.confidence} confidence).`;
 
 function setStatus(message, type = '') {
   status.className = `pair-status${type ? ` is-${type}` : ''}`;
@@ -65,6 +58,27 @@ function bytesHex(bytes) {
 }
 function randomHex(size = 32) {
   return bytesHex(crypto.getRandomValues(new Uint8Array(size)));
+}
+function secureUuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytesHex(bytes);
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+function pairingError(error) {
+  const raw = String(error?.message || error?.details || error || 'Unknown pairing error');
+  const code = String(error?.code || '');
+  if (code === 'PGRST202' || /function .*begin_printkiosk_laptop_pairing.*(not found|schema cache)|could not find the function/i.test(raw)) return 'Supabase is missing the begin_printkiosk_laptop_pairing database function. The QR was generated locally but cannot be activated. The existing pairing database migration/function must be installed before scanning.';
+  if (/permission denied|not allowed|row-level security|rls/i.test(raw)) return 'Supabase blocked the laptop-pairing request. Check the pairing RPC permissions and its SECURITY DEFINER / execute grant. The QR is not active.';
+  if (/jwt|not authenticated|auth session|invalid token/i.test(raw)) return 'Supabase rejected this pairing session. Open the admin dashboard, sign in as the business owner, then retry pairing from the shop laptop.';
+  if (/failed to fetch|networkerror|load failed/i.test(raw)) return 'The laptop could not reach Supabase. Check internet access, then retry. The displayed QR is not active yet.';
+  return `Pairing server error (${code || 'no code'}): ${raw}. The QR is not active until the server confirms it.`;
+}
+function renderPairingQr(url, phase='preparing', detail='Activating secure pairing request…') {
+  const svg = makeQrSvg(url);
+  stage.innerHTML = `<div class="pair-qr-visual">${svg}<div class="pair-qr-phase ${phase}" role="status">${detail}</div></div>`;
+  stage.dataset.pairingState = phase;
 }
 async function sha256(value) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -101,7 +115,7 @@ async function buildOneFileInstaller(approval) {
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   let response;
   try {
-    response = await fetch(`./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r6`, {
+    response = await fetch(`./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r7`, {
       cache: 'no-store',
       signal: controller.signal
     });
@@ -120,7 +134,7 @@ async function buildOneFileInstaller(approval) {
 
   const config = {
     app: 'PrintKiosk',
-    appVersion: 'pk-20261216-r6',
+    appVersion: 'pk-20261216-r7',
     supabaseUrl: APP_CONFIG.supabaseUrl,
     supabaseAnonKey: APP_CONFIG.supabaseKey,
     deviceId: pairing.deviceId,
@@ -210,13 +224,14 @@ async function prepareAndDownload({ userInitiated = false } = {}) {
 }
 
 async function pollPairingStatus() {
-  if (!pairing || approvedData) return;
+  if (!pairing || !pairing.activated || approvedData) return;
   try {
     const { data, error } = await supabase.rpc('get_printkiosk_laptop_pairing_status', {
       p_session_id: pairing.sessionId,
       p_challenge_hash: pairing.challengeHash
     });
     if (error) throw error;
+    if (!data || !data.status) throw new Error('Supabase returned no pairing status. Check get_printkiosk_laptop_pairing_status and its return shape.');
     if (data.status === 'approved') {
       window.clearInterval(pollTimer);
       pollTimer = null;
@@ -237,7 +252,7 @@ async function pollPairingStatus() {
     setStatus('Waiting for your admin phone to scan and approve this laptop…', 'active');
   } catch (error) {
     // Keep polling after transient network failures. Do not discard this request.
-    setStatus(`${error.message || 'Could not check pairing status.'} Retrying automatically…`, 'error');
+    setStatus(`${pairingError(error)} Retrying automatically…`, 'error');
   }
 }
 
@@ -256,21 +271,38 @@ async function startPairing() {
   }
   startButton.disabled = true;
   startButton.textContent = 'Preparing secure QR…';
-  setStatus('Creating a temporary, one-use pairing request…', 'active');
+  restartButton.classList.add('is-hidden');
+  setStatus('Creating a temporary, one-use pairing QR…', 'active');
   try {
-    if (!window.isSecureContext || !window.crypto?.subtle || !window.crypto?.randomUUID) {
-      throw new Error('Secure pairing requires the public HTTPS PrintKiosk website.');
+    if (!window.isSecureContext || !window.crypto?.subtle || !window.crypto?.getRandomValues) {
+      throw new Error('Secure pairing requires the public HTTPS PrintKiosk website. Do not open this file directly from Downloads.');
     }
-    await initializeSupabase();
-    const sessionId = crypto.randomUUID();
-    const deviceId = crypto.randomUUID();
+    if (!window.PrintKioskQR?.QRCode) throw new Error('The local QR engine file js/qrcode.js did not load. Check that it was uploaded to the website root.');
+
+    const sessionId = secureUuid();
+    const deviceId = secureUuid();
     const challenge = randomHex(32);
     const agentSecret = randomHex(32);
     const challengeHash = await sha256(challenge);
     const agentSecretHash = await sha256(agentSecret);
-    pairing = { sessionId, deviceId, challenge, challengeHash, agentSecret };
+    const qrUrl = new URL('./approve.html', location.href);
+    qrUrl.searchParams.set('session', sessionId);
+    qrUrl.hash = new URLSearchParams({ code: challenge }).toString();
+    const preferredBusiness = new URLSearchParams(location.search).get('business');
+    const preferredShop = new URLSearchParams(location.search).get('shop');
+    if (preferredBusiness) qrUrl.searchParams.set('business', preferredBusiness);
+    if (preferredShop) qrUrl.searchParams.set('shop', preferredShop);
 
-    const { error } = await supabase.rpc('begin_printkiosk_laptop_pairing', {
+    // Render locally before contacting the database. This separates QR-engine
+    // failures from pairing-RPC failures, which previously left a blank card.
+    pairing = { sessionId, deviceId, challenge, challengeHash, agentSecret, qrUrl: qrUrl.toString(), activated: false };
+    renderPairingQr(pairing.qrUrl, 'preparing', 'QR created · activating with Supabase… Do not scan yet.');
+    $('#browser-summary').textContent = `${navigator.userAgentData?.platform || navigator.platform || platformGuess()} · Shop laptop · QR generated locally`;
+    setStatus('QR generated. Activating the secure one-time request with Supabase…', 'active');
+
+    await initializeSupabase();
+    if (!supabase) throw new Error('Supabase client did not initialise. Check the project URL, publishable key and network access.');
+    const { data: beginResult, error } = await supabase.rpc('begin_printkiosk_laptop_pairing', {
       p_session_id: sessionId,
       p_device_id: deviceId,
       p_challenge_hash: challengeHash,
@@ -279,36 +311,42 @@ async function startPairing() {
       p_platform: platformGuess()
     });
     if (error) throw error;
+    if (beginResult === false || beginResult?.success === false || ['error','failed','rejected'].includes(String(beginResult?.status || '').toLowerCase())) {
+      throw new Error(`Supabase did not activate this pairing session${beginResult?.status ? ` (status: ${beginResult.status})` : ''}.`);
+    }
 
-    const qrUrl = new URL('approve.html', location.href);
-    qrUrl.searchParams.set('session', sessionId);
-    qrUrl.hash = new URLSearchParams({ code: challenge }).toString();
-    const preferredBusiness = new URLSearchParams(location.search).get('business');
-    const preferredShop = new URLSearchParams(location.search).get('shop');
-    if (preferredBusiness) qrUrl.searchParams.set('business', preferredBusiness);
-    if (preferredShop) qrUrl.searchParams.set('shop', preferredShop);
-
-    stage.innerHTML = makeQrSvg(qrUrl.toString());
-    $('#browser-summary').textContent = `${navigator.userAgentData?.platform || navigator.platform || platformGuess()} · This laptop · Secure one-time pairing`;
-    setStatus('QR ready. Scan it using the admin phone.', 'active');
+    pairing.activated = true;
+    renderPairingQr(pairing.qrUrl, 'ready', 'ACTIVE · scan with the admin phone');
+    setStatus('Pairing QR is active. Scan it using the admin phone.', 'active');
     startButton.classList.add('is-hidden');
-    $('#pair-instructions').innerHTML = '<b>Use your admin phone now</b><ol><li>Open the phone Camera app and scan this QR.</li><li>Sign in on the phone if asked.</li><li>Choose the correct business and shop.</li><li>Check the computer details and approve this laptop.</li><li>Return to this laptop and leave this page open.</li></ol><p><strong>Remember:</strong> This is a one-time staff pairing QR. Customers use the separate permanent QR printed beside each physical printer.</p>';
+    $('#pair-instructions').innerHTML = '<b>Use your admin phone now</b><ol><li>Open the phone Camera app and scan this active QR.</li><li>Sign in on the phone if asked.</li><li>Choose the correct business and shop.</li><li>Check the computer details and approve this laptop.</li><li>Return to this laptop and leave this page open.</li></ol><p><strong>Remember:</strong> This one-time QR is for staff pairing. Customers use the separate permanent QR printed beside each physical printer.</p>';
 
     pollTimer = window.setInterval(pollPairingStatus, 2500);
     expiryTimer = window.setTimeout(() => {
       if (!approvedData && pollTimer) {
         window.clearInterval(pollTimer);
         pollTimer = null;
+        renderPairingQr(pairing.qrUrl, 'expired', 'EXPIRED · create a new pairing QR');
         setStatus('This pairing QR has expired. Start again to create a fresh request.', 'error');
         restartButton.classList.remove('is-hidden');
       }
     }, 300000);
     await pollPairingStatus();
   } catch (error) {
+    const detail = pairingError(error);
+    if (pairing?.qrUrl && !pairing.activated) {
+      renderPairingQr(pairing.qrUrl, 'failed', 'NOT ACTIVE · do not scan');
+      const diagnostic = document.createElement('p');
+      diagnostic.className = 'pair-diagnostic';
+      diagnostic.textContent = detail;
+      stage.append(diagnostic);
+    } else if (!pairing?.qrUrl) {
+      stage.innerHTML = `<div class="qr-placeholder"><b>QR could not be generated</b><small>${detail}</small></div>`;
+    }
     pairing = null;
-    setStatus(error.message || 'Could not start pairing. Check the website and database.', 'error');
+    setStatus(detail, 'error');
     startButton.disabled = false;
-    startButton.textContent = 'Try pairing again';
+    startButton.textContent = 'Retry pairing · create a fresh QR';
   }
 }
 

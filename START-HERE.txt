@@ -1,4 +1,4 @@
-PRINTKIOSK — R6 REPAIR BUILD
+PRINTKIOSK — R7 REPAIR BUILD
 
 PACKAGE LAYOUT
 - This ZIP is flat. index.html is directly at the ZIP root.
@@ -10,6 +10,14 @@ PUBLISH TO THE EXISTING SITE
 2. Deploy the contents to https://peppy-strudel-fc2431.netlify.app using your existing Netlify site.
 3. Do not create a new Netlify site or change the Supabase project.
 4. Close old PrintKiosk tabs and reopen the deployed site so the new service-worker build is installed.
+
+GOOGLE SIGN-IN — ONE-TIME OWNER SETUP
+- Google sign-in code is included, but it cannot authenticate until Google OAuth is configured in both Google Cloud and Supabase.
+- Open GOOGLE-OAUTH-SETUP.md and follow its exact origin, callback and app return URL instructions.
+- Google Cloud requires a Web application OAuth client. Add the app origin as an Authorized JavaScript origin and the Supabase `/auth/v1/callback` as an Authorized redirect URI.
+- Enable Google in Supabase Authentication → Sign In / Providers → Google and enter the generated Web Client ID and Client Secret. Do not place the secret in website files.
+- Add the `/index.html` app return URL to Supabase Authentication → URL Configuration → Redirect URLs.
+- Until these external account steps are complete, the Google button will report the provider/configuration error; a ZIP update alone cannot activate Google OAuth.
 
 THEME
 - The same saved light/dark preference is shared by the dashboard, customer portal, laptop pairing page and phone approval page.

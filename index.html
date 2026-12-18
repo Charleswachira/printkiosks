@@ -21,20 +21,21 @@
   <title>PrintKiosk — Printing operations, connected</title>
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/themes.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/styles.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/components.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/responsive.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/polish.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/stability.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/ux32.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/v4.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/ux41.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/ux42.css?v=pk-20261216-r6"><link rel="stylesheet" href="css/ux43.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/ux44.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/ux45.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/rebuild.css?v=pk-20261216-r6">
-  <link rel="stylesheet" href="css/theme-system.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/themes.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/styles.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/components.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/responsive.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/polish.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/stability.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/ux32.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/v4.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/ux41.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/ux42.css?v=pk-20261216-r7"><link rel="stylesheet" href="css/ux43.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/ux44.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/ux45.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/rebuild.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/theme-system.css?v=pk-20261216-r7">
+  <link rel="stylesheet" href="css/experience-v7.css?v=pk-20261216-r7">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -73,12 +74,22 @@
       </a>
       <div class="showcase-copy">
         <span class="eyebrow eyebrow-light">THE PRINT OPERATIONS PLATFORM</span>
-        <h1>Make every print job<br><em>move with purpose.</em></h1>
-        <p>One simple place to manage your shops, connected computers, printers and customer orders.</p>
+        <h1>Your print shop.<br><em>In sync, end to end.</em></h1>
+        <p>Run every shop from one operations workspace — from the customer’s first scan to the finished pages coming off your printer.</p>
         <div class="showcase-points">
-          <div><span class="point-icon"><svg><use href="#i-building"/></svg></span><span><b>Multi-business by design</b><small>Built around businesses, shops and printers.</small></span></div>
-          <div><span class="point-icon"><svg><use href="#i-printer"/></svg></span><span><b>Printer-ready architecture</b><small>Designed to connect physical print operations.</small></span></div>
-          <div><span class="point-icon"><svg><use href="#i-shield"/></svg></span><span><b>Security from the foundation</b><small>Access governed by Supabase and database policies.</small></span></div>
+          <div><span class="point-icon"><svg><use href="#i-building"/></svg></span><span><b>Every shop, one workspace</b><small>Manage locations, staff, computers and printers.</small></span></div>
+          <div><span class="point-icon"><svg><use href="#i-file"/></svg></span><span><b>Customer-to-printer workflow</b><small>QR orders, private PDF handling and job tracking.</small></span></div>
+          <div><span class="point-icon"><svg><use href="#i-shield"/></svg></span><span><b>Payment and dispatch controls</b><small>Review jobs and verify payment before printing.</small></span></div>
+        </div>
+        <div class="auth-flow-preview" aria-label="Illustrative print order workflow">
+          <div class="auth-flow-top"><span class="auth-flow-live-dot"></span><b>ONE CONNECTED PRINT WORKFLOW</b><span>01 — 04</span></div>
+          <div class="auth-flow-track">
+            <div><span class="auth-flow-step">01</span><b>Scan & upload</b><small>Customer sends a PDF</small></div>
+            <i aria-hidden="true">→</i>
+            <div><span class="auth-flow-step">02</span><b>Review & pay</b><small>Staff confirms the order</small></div>
+            <i aria-hidden="true">→</i>
+            <div><span class="auth-flow-step">03</span><b>Print & collect</b><small>Job moves to the shop</small></div>
+          </div>
         </div>
       </div>
       <div class="showcase-foot"><span>BUILT FOR THE WAY PRINT BUSINESSES WORK</span><span>KENYA · KES READY</span></div>
@@ -132,6 +143,14 @@
             <div class="auth-divider"><span>OR</span></div>
             <button class="google-auth-button" id="google-sign-in" type="button"><span class="google-glyph" aria-hidden="true">G</span><span>Continue with Google</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></button>
             <p class="form-feedback" id="google-feedback" aria-live="polite"></p>
+            <details class="google-setup-help">
+              <summary>Google sign-in not opening? View the one-time setup</summary>
+              <div><p>Google sign-in requires a Web OAuth Client ID and Client Secret configured in Google Cloud and Supabase. This is separate from your Daraja credentials.</p>
+                <b>1. Google Cloud → OAuth client (Web application)</b><small>Authorised JavaScript origin</small><code id="google-app-origin">Loading…</code><small>Authorised redirect URI — use this exact Supabase callback</small><code id="google-supabase-callback">https://ptkstyazbtzjqfcglunu.supabase.co/auth/v1/callback</code>
+                <b>2. Supabase → Authentication → Sign In / Providers → Google</b><small>Enable Google and enter the Client ID and Client Secret.</small>
+                <b>3. Supabase → Authentication → URL Configuration</b><small>Add this exact application return URL to Redirect URLs</small><code id="google-app-return">Loading…</code>
+              </div>
+            </details>
           </div>
           <div class="auth-switch" id="auth-switch"><span>New to PrintKiosk?</span><button type="button" class="text-button" data-auth-view="signup">Create an account</button></div>
           <div class="auth-secure-note"><svg><use href="#i-lock"/></svg><span>Your sign-in is handled securely by Supabase Auth.</span></div>
@@ -164,7 +183,7 @@
     <section class="workspace-area">
       <header class="topbar">
         <div class="topbar-left"><button id="sidebar-open" class="icon-button mobile-menu-button" aria-label="Open navigation" type="button"><svg><use href="#i-menu"/></svg></button><div class="breadcrumb"><span>PrintKiosk</span><i>/</i><b id="breadcrumb-current">Overview</b></div></div>
-        <div class="topbar-actions"><div class="connection-pill" id="connection-pill"><span class="connection-dot"></span><span>Checking connection</span></div><button id="theme-toggle" class="icon-button" data-theme-toggle aria-label="Switch colour theme" type="button"><svg><use href="#i-moon"/></svg></button><button id="topbar-account" class="topbar-avatar" aria-label="Open account" type="button">P</button></div>
+        <div class="topbar-actions"><button type="button" class="quick-launch-button" data-open-command-palette><kbd>Ctrl</kbd><kbd>K</kbd><span>Quick launch</span></button><div class="connection-pill" id="connection-pill"><span class="connection-dot"></span><span>Checking connection</span></div><button id="theme-toggle" class="icon-button" data-theme-toggle aria-label="Switch colour theme" type="button"><svg><use href="#i-moon"/></svg></button><button id="topbar-account" class="topbar-avatar" aria-label="Open account" type="button">P</button></div>
       </header>
       <main id="page-content" class="page-content" tabindex="-1"></main>
       <footer class="app-footer"><span>PrintKiosk <span class="footer-separator">·</span> Business operations release</span><span>Secure operations, built to scale</span></footer>
@@ -238,9 +257,9 @@
       });
     })();
   </script>
-  <script defer src="js/theme-controls.js?v=pk-20261216-r6"></script>
-  <script src="js/qrcode.js?v=pk-20261216-r6"></script>
-  <script src="js/auth-bridge.js?v=pk-20261216-r6"></script>
-  <script type="module" src="js/app.js?v=pk-20261216-r6"></script>
+  <script defer src="js/theme-controls.js?v=pk-20261216-r7"></script>
+  <script src="js/qrcode.js?v=pk-20261216-r7"></script>
+  <script src="js/auth-bridge.js?v=pk-20261216-r7"></script>
+  <script type="module" src="js/app.js?v=pk-20261216-r7"></script>
 </body>
 </html>
