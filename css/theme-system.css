@@ -1,0 +1,426 @@
+/* PrintKiosk unified design tokens. Loaded last on every application page. */
+:root {
+  color-scheme: light;
+  --pk-bg: #f3f6f9;
+  --pk-bg-elevated: #ffffff;
+  --pk-surface: #ffffff;
+  --pk-surface-2: #f7f9fb;
+  --pk-surface-3: #edf2f6;
+  --pk-ink: #17283a;
+  --pk-ink-soft: #53677a;
+  --pk-muted: #738599;
+  --pk-line: #dfe7ee;
+  --pk-line-strong: #cbd7e2;
+  --pk-brand: #155c73;
+  --pk-brand-strong: #10475f;
+  --pk-brand-soft: #e8f2f5;
+  --pk-accent: #e7a34b;
+  --pk-accent-soft: #fff4e5;
+  --pk-success: #177b5c;
+  --pk-success-soft: #e9f6ef;
+  --pk-warning: #95621c;
+  --pk-warning-soft: #fff5e5;
+  --pk-danger: #b44747;
+  --pk-danger-soft: #fff0ef;
+  --pk-sidebar: #10243a;
+  --pk-sidebar-2: #16334d;
+  --pk-sidebar-text: #edf4fa;
+  --pk-shadow-sm: 0 2px 10px rgba(22, 43, 62, .045);
+  --pk-shadow-md: 0 14px 40px rgba(22, 43, 62, .085);
+  --pk-radius-sm: 10px;
+  --pk-radius-md: 15px;
+  --pk-radius-lg: 21px;
+  --pk-focus: 0 0 0 3px rgba(21, 110, 136, .18);
+
+  /* Compatibility tokens used by the existing application stylesheets. */
+  --ink: var(--pk-ink);
+  --ink-soft: var(--pk-ink-soft);
+  --muted: var(--pk-muted);
+  --line: var(--pk-line);
+  --line-strong: var(--pk-line-strong);
+  --surface: var(--pk-surface);
+  --surface-raised: var(--pk-bg-elevated);
+  --surface-soft: var(--pk-surface-2);
+  --surface-tint: var(--pk-surface-3);
+  --canvas: var(--pk-bg);
+  --navy: var(--pk-sidebar);
+  --navy-2: var(--pk-sidebar-2);
+  --accent: var(--pk-accent);
+  --accent-strong: #c47d27;
+  --accent-soft: var(--pk-accent-soft);
+  --green: var(--pk-success);
+  --green-soft: var(--pk-success-soft);
+  --red: var(--pk-danger);
+  --red-soft: var(--pk-danger-soft);
+  --blue: #276e8c;
+  --blue-soft: var(--pk-brand-soft);
+  --v4-ink: var(--pk-ink);
+  --v4-muted: var(--pk-muted);
+  --v4-line: var(--pk-line);
+  --v4-surface: var(--pk-surface);
+  --v4-soft: var(--pk-surface-2);
+  --v4-brand: var(--pk-brand);
+  --v4-brand2: var(--pk-brand-strong);
+  --v4-teal: var(--pk-success);
+  --v4-warn: var(--pk-warning);
+  --v4-danger: var(--pk-danger);
+  --v4-shadow: var(--pk-shadow-md);
+
+  /* Legacy names still used by earlier pairing and agent screens. */
+  --page-bg: var(--pk-bg);
+  --border: var(--pk-line);
+  --surface-muted: var(--pk-surface-2);
+  --shadow-sm: var(--pk-shadow-sm);
+  --shadow-md: var(--pk-shadow-md);
+  --shadow-lg: var(--pk-shadow-md);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --pk-bg: #0b151f;
+  --pk-bg-elevated: #13232f;
+  --pk-surface: #142733;
+  --pk-surface-2: #192f3b;
+  --pk-surface-3: #203a47;
+  --pk-ink: #edf4f7;
+  --pk-ink-soft: #bfced6;
+  --pk-muted: #9aadb9;
+  --pk-line: #2a414e;
+  --pk-line-strong: #3a5664;
+  --pk-brand: #78c4d0;
+  --pk-brand-strong: #9bd7dd;
+  --pk-brand-soft: #1c3945;
+  --pk-accent: #f1b867;
+  --pk-accent-soft: #3a3022;
+  --pk-success: #7ad2ad;
+  --pk-success-soft: #193d32;
+  --pk-warning: #f0c47a;
+  --pk-warning-soft: #40341f;
+  --pk-danger: #f2a2a0;
+  --pk-danger-soft: #44282b;
+  --pk-sidebar: #08131d;
+  --pk-sidebar-2: #10232f;
+  --pk-sidebar-text: #edf4fa;
+  --pk-shadow-sm: 0 2px 12px rgba(0, 0, 0, .18);
+  --pk-shadow-md: 0 16px 44px rgba(0, 0, 0, .28);
+  --pk-focus: 0 0 0 3px rgba(120, 196, 208, .22);
+  --accent-strong: #f1bf78;
+  --blue: #8ac5dc;
+}
+
+html, body { min-height: 100%; }
+html { background: var(--pk-bg); }
+body { background-color: var(--pk-bg); color: var(--pk-ink); }
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--pk-brand); outline-offset: 2px; }
+
+/* Authenticated workspace */
+.app-shell, .workspace-area, .page-content { background: var(--pk-bg); color: var(--pk-ink); }
+.sidebar { background: linear-gradient(180deg, var(--pk-sidebar), var(--pk-sidebar-2)); color: var(--pk-sidebar-text); border-color: rgba(255,255,255,.08); }
+.sidebar .brand-copy strong, .sidebar .nav-link, .sidebar .workspace-switcher-copy b,
+.sidebar .account-mini-copy b, .sidebar .sidebar-help b { color: var(--pk-sidebar-text); }
+.sidebar .brand-copy small, .sidebar .nav-caption, .sidebar .account-mini-copy small,
+.sidebar .sidebar-help small { color: #a8bdcb; }
+.sidebar .nav-link { color: #c5d3dc; }
+.sidebar .nav-link:hover { background: rgba(255,255,255,.08); }
+.sidebar .nav-link.is-active { color: #fff; background: rgba(99,190,190,.16); box-shadow: inset 3px 0 var(--pk-accent); }
+.sidebar .workspace-switcher { border-color: rgba(255,255,255,.15); background: rgba(255,255,255,.07); }
+.sidebar .sidebar-help { border-color: rgba(255,255,255,.13); background: rgba(255,255,255,.06); }
+.topbar { background: color-mix(in srgb, var(--pk-surface) 94%, transparent); border-color: var(--pk-line); color: var(--pk-ink); }
+.breadcrumb, .breadcrumb b { color: var(--pk-ink-soft); }
+.page-heading h1, .page-heading h2, .panel-title, .settings-section-head h3,
+.account-profile-summary h2 { color: var(--pk-ink); }
+.page-heading p, .panel-subtitle, .app-footer, .settings-section-head p,
+.settings-link-card small, .detail-item small, .account-profile-summary p { color: var(--pk-muted); }
+.panel, .metric-card, .record-card, .settings-form, .settings-link-card,
+.settings-directory-card, .business-shop-card, .business-hero, .pk-shop-card,
+.pk-computer-card, .pk-printer-card, .performance-printer-card, .modal-card,
+.editor-modal, .qr-dialog { color: var(--pk-ink); background: var(--pk-surface); border-color: var(--pk-line); box-shadow: var(--pk-shadow-sm); }
+.panel-header, .settings-save-row, .detail-item, .record-card, .setting-toggle-row,
+.table-wrap, th, td { border-color: var(--pk-line); }
+.settings-form, .detail-item, .table-wrap, .settings-link-card,
+.settings-directory-card { background: var(--pk-surface); }
+.business-hero { background: linear-gradient(125deg, var(--pk-surface), var(--pk-surface-2)); }
+.business-action-card, .business-shop-card, .settings-directory-card { background: var(--pk-surface); color: var(--pk-ink); border-color: var(--pk-line); }
+.business-action-card > b, .business-shop-card h3, .settings-directory-card b,
+.settings-link-card b, .account-details b, .detail-item b { color: var(--pk-ink); }
+.business-action-card > small, .business-shop-card > p,
+.settings-directory-card small { color: var(--pk-muted); }
+
+/* Form controls */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea,
+.auth-form input, .pair-form input, .pair-form select {
+  background: var(--pk-bg-elevated); color: var(--pk-ink); border-color: var(--pk-line-strong);
+}
+input::placeholder, textarea::placeholder { color: var(--pk-muted); opacity: 1; }
+input:focus, select:focus, textarea:focus { border-color: var(--pk-brand); box-shadow: var(--pk-focus); }
+.field-label, .field label, .pair-form label { color: var(--pk-ink); }
+.field-hint, .hint, .fine-print { color: var(--pk-muted); }
+.button-secondary, .icon-button { background: var(--pk-surface); color: var(--pk-ink); border-color: var(--pk-line-strong); }
+.button-secondary:hover, .icon-button:hover { background: var(--pk-surface-2); border-color: var(--pk-brand); }
+.button-primary { background: linear-gradient(120deg, #176c82, #15576f); color: #fff; }
+.button-primary:hover { filter: brightness(1.08); color: #fff; }
+html[data-theme="dark"] .button-primary { background: linear-gradient(120deg, #247c8b, #175b70); color: #fff; }
+.button-danger { color: var(--pk-danger); }
+.notice, .compact-form, .pk-status-explain, .pk-facts-grid > div,
+.pk-flow-banner, .setup-checklist, .setup-step, .settings-safety-box,
+.pk-role-banner, .pk-shop-summary, .pk-detected-row { background: var(--pk-surface-2); color: var(--pk-ink-soft); border-color: var(--pk-line); }
+.notice { border: 1px solid var(--pk-line); }
+.table-wrap { background: var(--pk-surface); }
+table { color: var(--pk-ink); }
+thead, table thead, th { background: var(--pk-surface-2); color: var(--pk-muted); }
+td { color: var(--pk-ink-soft); }
+.status-pill, .status-chip { background: var(--pk-surface-3); color: var(--pk-ink-soft); }
+
+/* Device role, pairing and printer operations */
+.pk-role-laptop { background: linear-gradient(115deg, var(--pk-success-soft), var(--pk-surface)); border-color: var(--pk-line-strong); }
+.pk-role-phone { background: linear-gradient(115deg, var(--pk-brand-soft), var(--pk-surface)); border-color: var(--pk-line-strong); }
+.pk-role-banner h2, .pk-zone-head h3, .pk-computer-title b, .pk-row-copy b,
+.pk-shop-head h2 { color: var(--pk-ink); }
+.pk-role-banner p, .pk-shop-head p, .pk-row-copy small, .pk-printer-detail,
+.pk-empty-inline { color: var(--pk-ink-soft); }
+.pk-role-steps span, .pk-phone-scan-note { background: var(--pk-surface-3); color: var(--pk-ink-soft); border-color: var(--pk-line); }
+.pk-shop-head, .pk-shop-body { background: var(--pk-surface); }
+.pk-shop-summary, .pk-zone { border-color: var(--pk-line); }
+.pk-device-icon, .pk-laptop-icon, .pk-phone-role-icon, .settings-directory-icon,
+.business-action-icon, .business-shop-icon { background: var(--pk-surface-3); color: var(--pk-brand); }
+.pk-state.is-online, .pk-tag-good { background: var(--pk-success-soft); color: var(--pk-success); }
+.pk-state.is-offline, .pk-state.is-error { background: var(--pk-danger-soft); color: var(--pk-danger); }
+.pk-state.is-waiting { background: var(--pk-warning-soft); color: var(--pk-warning); }
+.pk-caution { background: var(--pk-warning-soft); color: var(--pk-warning); }
+
+/* Standalone pairing pages */
+body.pair-page { background: radial-gradient(ellipse at 10% 0%, var(--pk-brand-soft), transparent 42%), var(--pk-bg); color: var(--pk-ink); }
+.pair-top { min-height: 72px; height: auto; padding: 12px clamp(16px, 4vw, 56px); display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; align-items: center; gap: 14px; background: color-mix(in srgb, var(--pk-surface) 92%, transparent); border-bottom: 1px solid var(--pk-line); }
+.pair-brand { color: var(--pk-ink); }
+.pair-back-link { margin: 0; justify-self: center; background: var(--pk-surface); color: var(--pk-brand); border-color: var(--pk-line); white-space: nowrap; }
+.secure-label, .pair-eyebrow { color: var(--pk-brand); }
+.pair-main { width: min(100% - 32px, 680px); margin: 38px auto 42px; }
+.pair-intro h1 { color: var(--pk-ink); }
+.pair-intro h1 em { color: var(--pk-brand); }
+.pair-intro p, .pair-footnote { color: var(--pk-muted); }
+.pair-card { background: var(--pk-surface); border: 1px solid var(--pk-line); color: var(--pk-ink); box-shadow: var(--pk-shadow-md); }
+.pair-device-facts, .pair-instructions, .pair-status { background: var(--pk-surface-2); border-color: var(--pk-line); color: var(--pk-ink); }
+.pair-step-row b, .pair-device-facts b, .pair-instructions b,
+.pair-instructions strong, .qr-placeholder b { color: var(--pk-ink); }
+.pair-step-row small, .pair-device-facts small, .pair-instructions ol { color: var(--pk-muted); }
+.pair-qr-stage { background: var(--pk-surface-2); border-color: var(--pk-line-strong); }
+.pair-qr-stage svg { background: #fff; padding: 10px; }
+.pair-secondary { background: var(--pk-brand-soft); border: 1px solid var(--pk-line); color: var(--pk-brand-strong); }
+.pair-form input, .pair-form select { background: var(--pk-bg-elevated); color: var(--pk-ink); border-color: var(--pk-line-strong); }
+.approval-warning { background: var(--pk-warning-soft); border-color: var(--pk-line); color: var(--pk-warning); }
+html[data-theme="dark"] .pair-primary { color: #fff; }
+
+/* Customer portal */
+body.customer-body { background: radial-gradient(circle at 88% 3%, var(--pk-brand-soft), transparent 34%), var(--pk-bg); color: var(--pk-ink); }
+.customer-header { min-height: 72px; height: auto; padding: 12px clamp(16px, 5vw, 64px); display: flex; flex-wrap: wrap; gap: 14px; background: var(--pk-sidebar); color: #fff; }
+.customer-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.customer-brand { min-width: 0; }
+.customer-main { width: min(920px, calc(100% - 32px)); margin: 40px auto 58px; }
+.customer-intro h1 { color: var(--pk-ink); }
+.customer-intro p { color: var(--pk-muted); }
+.customer-card, .loading-card { background: var(--pk-surface); border-color: var(--pk-line); color: var(--pk-ink); box-shadow: var(--pk-shadow-md); }
+.station-summary, .customer-summary-panel { background: var(--pk-surface-2); border-color: var(--pk-line); }
+.station-summary b, .ticket-reference, .ticket-detail b { color: var(--pk-ink); }
+.station-summary small, .ticket-detail small, .ticket-qr small { color: var(--pk-muted); }
+.field label { color: var(--pk-ink); }
+.field input, .field select { background: var(--pk-bg-elevated); color: var(--pk-ink); border-color: var(--pk-line-strong); }
+.ticket-detail div { background: var(--pk-surface-2); }
+.customer-footer { border-color: var(--pk-line); color: var(--pk-muted); }
+.theme-toggle-control { min-height: 40px; padding: 0 13px; border: 1px solid rgba(255,255,255,.22); border-radius: 11px; background: rgba(255,255,255,.09); color: #fff; font-size: 11px; font-weight: 750; cursor: pointer; white-space: nowrap; }
+.theme-toggle-control:hover { background: rgba(255,255,255,.16); }
+html[data-theme="dark"] .customer-header { background: #07121c; }
+html[data-theme="dark"] .customer-body .notice { background: var(--pk-warning-soft); color: var(--pk-warning); border-color: var(--pk-line); }
+html[data-theme="dark"] .customer-body .error-box { background: var(--pk-danger-soft); color: var(--pk-danger); border-color: var(--pk-line); }
+html[data-theme="dark"] .customer-body .success-box { background: var(--pk-success-soft); color: var(--pk-success); border-color: var(--pk-line); }
+
+/* QR print media must always remain high-contrast, regardless of app theme. */
+.qr-print-card, .qr-symbol, .ticket-qr { background: #fff !important; color: #142235 !important; }
+.qr-print-card h2, .qr-print-card p, .qr-print-card small,
+.qr-print-card strong, .qr-print-card .qr-foot { color: #142235 !important; }
+.qr-symbol svg, .ticket-qr svg { display: block; background: #fff; }
+
+@media (max-width: 900px) {
+  .pair-top { grid-template-columns: minmax(0,1fr) auto auto; }
+  .pair-top .secure-label { grid-column: 1 / -1; justify-self: end; }
+}
+@media (max-width: 640px) {
+  .pair-top { grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto; gap: 8px 10px; padding: 10px 14px; }
+  .pair-brand { grid-column: 1; grid-row: 1; }
+  .pair-top .theme-toggle-control { grid-column: 2; grid-row: 1; justify-self: end; }
+  .pair-back-link { grid-column: 1; grid-row: 2; justify-self: start; }
+  .pair-top .secure-label { grid-column: 2; grid-row: 2; justify-self: end; font-size: 8px; text-align: right; }
+  .pair-main { margin-top: 24px; }
+  .customer-header { align-items: center; gap: 9px; padding-inline: 14px; }
+  .customer-header-actions { gap: 7px; }
+  .customer-main { margin-top: 27px; }
+  .customer-footer { flex-direction: column; }
+  .customer-footer span:last-child { text-align: left; }
+  .secure-badge { display: none; }
+  .page-content { padding-right: 16px; padding-left: 16px; }
+}
+@media (max-width: 390px) {
+  .pair-brand { font-size: 14px; }
+  .pair-brand img { width: 29px; height: 29px; }
+  .pair-back-link { font-size: 10px; padding: 7px 9px; }
+  .theme-toggle-control { min-height: 36px; padding-inline: 9px; font-size: 10px; }
+  .customer-brand b { font-size: 15px; }
+  .customer-brand small { font-size: 8px; letter-spacing: .13em; }
+}
+@media print {
+  html, body, .customer-body, .pair-page { color-scheme: light; background: #fff !important; }
+  .customer-header, .customer-footer, .customer-intro, .customer-actions,
+  .pair-top, .pair-footnote, .theme-toggle-control { display: none !important; }
+}
+
+
+/* Authentication surfaces: both the signed-out and signed-in shell obey the same theme. */
+.auth-view, .auth-panel { background: var(--pk-bg); color: var(--pk-ink); }
+.auth-panel { background: var(--pk-surface); border-color: var(--pk-line); }
+.auth-card, .auth-heading, .auth-form, .auth-switch, .auth-footer { color: var(--pk-ink); }
+.auth-heading h2, .auth-form label, .auth-form .field-label { color: var(--pk-ink); }
+.auth-heading p, .auth-switch, .auth-footer, .auth-form .hint, .auth-form small { color: var(--pk-muted); }
+.auth-form input:not([type="checkbox"]), .auth-form select, .auth-form textarea {
+  background: var(--pk-bg-elevated); color: var(--pk-ink); border-color: var(--pk-line-strong);
+}
+.auth-form input::placeholder { color: var(--pk-muted); }
+.auth-panel-top .icon-button { background: var(--pk-surface-2); color: var(--pk-ink); border-color: var(--pk-line); }
+.google-auth-button { background: var(--pk-bg-elevated); color: var(--pk-ink); border-color: var(--pk-line-strong); }
+html[data-theme="dark"] .auth-panel { background: var(--pk-surface); }
+html[data-theme="dark"] .auth-view { background: var(--pk-bg); }
+html[data-theme="dark"] .auth-heading h2, html[data-theme="dark"] .auth-form label { color: var(--pk-ink); }
+html[data-theme="dark"] .google-auth-button:hover { background: var(--pk-surface-2); border-color: var(--pk-brand); }
+.auth-divider::before, .auth-divider::after { background: var(--pk-line); }
+.auth-device-link { border-color: var(--pk-line); background: var(--pk-surface-2); color: var(--pk-ink); }
+.auth-device-link-copy strong { color: var(--pk-ink); }
+.auth-device-link-copy small { color: var(--pk-muted); }
+.auth-device-link > span:last-child { color: var(--pk-brand); }
+.agent-card, .connection-steps > div { background: var(--pk-surface); color: var(--pk-ink); border-color: var(--pk-line); }
+.agent-printer-list > div { background: var(--pk-surface-2); color: var(--pk-ink-soft); }
+.pk-phone-role-card { border: 1px solid var(--pk-line); border-radius: 16px; background: var(--pk-surface); color: var(--pk-ink); box-shadow: var(--pk-shadow-sm); }
+.pk-phone-role-card b { color: var(--pk-ink); }
+.pk-phone-role-card p { color: var(--pk-ink-soft); }
+.pk-phone-role-card .pk-phone-role-icon { background: var(--pk-brand-soft); color: var(--pk-brand-strong); }
+.pk-phone-role-card a { background: var(--pk-brand); color: #fff; }
+html[data-theme="dark"] .pk-phone-role-card a { background: var(--pk-brand); color: #08131d; }
+
+/* Role distinction: one-time pairing is for staff devices; customer QR is per physical printer. */
+.pk-role-banner { align-items: flex-start; min-width: 0; }
+.pk-role-banner > div:last-child { min-width: 0; }
+.pk-role-banner .button { margin-top: 13px; }
+.pk-role-banner .pk-role-steps { margin-top: 13px; }
+.pk-qr-separation-note { display: grid; gap: 5px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--pk-line); border-radius: 12px; background: var(--pk-surface-2); color: var(--pk-ink-soft); }
+.pk-qr-separation-note b { color: var(--pk-ink); font-size: 11px; }
+.pk-qr-separation-note span { font-size: 10px; line-height: 1.55; }
+.pk-printer-card .pk-card-actions { align-items: center; }
+.pk-printer-card [data-printer-qr] { min-height: 40px; font-weight: 850; }
+.pk-printer-card [data-printer-qr]:not(:disabled) { border-color: var(--pk-brand); background: var(--pk-brand-soft); color: var(--pk-brand-strong); }
+.pk-printer-card [data-printer-qr]:not(:disabled):hover { filter: brightness(.97); }
+
+/* QR modal: high-contrast, printable physical label and separate staff guidance. */
+.qr-modal { z-index: 10000; }
+.qr-dialog { width: min(510px, calc(100vw - 28px)); max-height: min(92vh, 900px); overflow: auto; padding: 22px; border: 1px solid var(--pk-line); border-radius: 20px; background: var(--pk-surface); color: var(--pk-ink); box-shadow: var(--pk-shadow-md); }
+.qr-dialog .qr-print-card { width: min(100%, 390px); margin: 4px auto 18px; padding: 22px; border: 1px solid #dce5eb; border-radius: 14px; background: #fff !important; color: #142235 !important; text-align: center; }
+.qr-dialog .qr-brand { color: #17495d; font-size: 10px; font-weight: 950; letter-spacing: .22em; }
+.qr-dialog .qr-card-eyebrow { display: block; margin-top: 12px; color: #377988; font-size: 8px; font-weight: 900; letter-spacing: .13em; }
+.qr-dialog .qr-print-card h2 { margin: 8px 0 5px; color: #142235 !important; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+.qr-dialog .qr-print-card p { margin: 0 auto 14px; color: #617286 !important; font-size: 10px; line-height: 1.5; }
+.qr-dialog .qr-symbol { display: grid; place-items: center; width: min(100%, 255px); margin: 0 auto 13px; padding: 10px; border: 1px solid #e2e8ed; border-radius: 11px; background: #fff !important; }
+.qr-dialog .qr-symbol svg { display: block; width: 100%; height: auto; background: #fff !important; shape-rendering: crispEdges; }
+.qr-dialog .qr-print-card > strong { display: block; margin: 7px 0; color: #142235 !important; font-size: 10px; line-height: 1.55; }
+.qr-dialog .qr-print-card > small { display: block; margin: 8px 0; color: #687b8c !important; font-size: 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.qr-dialog .qr-print-card .qr-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e7edf1; color: #526678 !important; font-size: 9px; line-height: 1.55; }
+.qr-dialog .qr-actions { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.qr-dialog .qr-actions .button { min-width: 0; min-height: 42px; padding: 8px 9px; font-size: 10px; }
+.qr-close { position: sticky; display: grid; place-items: center; z-index: 1; top: 0; margin: -8px -8px -30px auto; width: 34px; height: 34px; border: 1px solid var(--pk-line); border-radius: 50%; background: var(--pk-surface-2); color: var(--pk-ink); font-size: 22px; cursor: pointer; }
+body.qr-printing #printkiosk-qr-modal { position: static; background: #fff; padding: 0; }
+body.qr-printing #printkiosk-qr-modal .qr-dialog { width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; box-shadow: none; }
+body.qr-printing #printkiosk-qr-modal .qr-close, body.qr-printing #printkiosk-qr-modal .qr-actions { display: none !important; }
+body.qr-printing #printkiosk-qr-modal .qr-print-card { width: 90mm; min-height: 120mm; margin: 0 auto; padding: 9mm; border: 0; border-radius: 0; }
+@media (max-width: 520px) {
+  .qr-dialog { padding: 15px; }
+  .qr-dialog .qr-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pk-role-banner { display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 12px; }
+  .pk-role-icon { width: 48px; height: 48px; flex-basis: 48px; }
+}
+@media print {
+  body.qr-printing #printkiosk-qr-modal { display: block !important; }
+  body.qr-printing #printkiosk-qr-modal .qr-dialog { display: block !important; }
+  body.qr-printing #printkiosk-qr-modal .qr-print-card { page-break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+
+/* Theme controls must remain readable on light and dark standalone headers. */
+.pair-top .theme-toggle-control {
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: 11px;
+  background: var(--pk-surface-2);
+  color: var(--pk-ink);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pair-top .theme-toggle-control:hover {
+  background: var(--pk-surface-3);
+  border-color: var(--pk-brand);
+}
+.pair-top .theme-toggle-control:focus-visible,
+.customer-header .theme-toggle-control:focus-visible {
+  outline: 3px solid var(--pk-brand);
+  outline-offset: 3px;
+}
+.customer-header {
+  background: var(--pk-surface);
+  color: var(--pk-ink);
+  border-bottom: 1px solid var(--pk-line);
+  box-shadow: var(--pk-shadow-sm);
+}
+.customer-brand b { color: var(--pk-ink); }
+.customer-brand small { color: var(--pk-muted); opacity: 1; }
+.customer-header .secure-badge {
+  color: var(--pk-success);
+  border-color: var(--pk-line-strong);
+  background: var(--pk-success-soft);
+}
+.customer-header .theme-toggle-control {
+  color: var(--pk-ink);
+  background: var(--pk-surface-2);
+  border-color: var(--pk-line-strong);
+}
+.customer-header .theme-toggle-control:hover {
+  background: var(--pk-surface-3);
+  border-color: var(--pk-brand);
+}
+html[data-theme="dark"] .customer-header {
+  background: var(--pk-sidebar);
+  color: var(--pk-sidebar-text);
+  border-bottom-color: var(--pk-line);
+}
+html[data-theme="dark"] .customer-brand b { color: var(--pk-sidebar-text); }
+html[data-theme="dark"] .customer-brand small { color: #b9cbd6; }
+html[data-theme="dark"] .customer-header .theme-toggle-control {
+  color: var(--pk-ink);
+  background: var(--pk-surface-2);
+  border-color: var(--pk-line-strong);
+}
+@media print {
+  body.qr-printing #printkiosk-qr-modal .qr-dialog .qr-print-card {
+    width: 90mm !important;
+    min-height: 120mm !important;
+    margin: 0 auto !important;
+    padding: 9mm !important;
+  }
+  body.qr-printing #printkiosk-qr-modal .qr-dialog .qr-symbol {
+    width: 64mm !important;
+    height: 64mm !important;
+    margin: 0 auto 5mm !important;
+    padding: 3mm !important;
+  }
+  body.qr-printing #printkiosk-qr-modal .qr-dialog .qr-symbol svg {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}

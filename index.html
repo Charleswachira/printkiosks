@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+
+  <meta charset="utf-8">
+<script data-theme-bootstrap>
+  (() => {
+    try {
+      const saved = localStorage.getItem('printkiosk-theme');
+      document.documentElement.dataset.theme = saved === 'dark' || saved === 'light'
+        ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch (_) { document.documentElement.dataset.theme = 'light'; }
+  })();
+</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b2c">
+  <meta name="description" content="PrintKiosk — a simpler way to manage print shops, computers, printers and customer orders.">
+  <meta name="color-scheme" content="light dark">
+  <title>PrintKiosk — Printing operations, connected</title>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/themes.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/styles.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/components.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/responsive.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/polish.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/stability.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux32.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/v4.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux41.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux42.css?v=pk-20261216-r6"><link rel="stylesheet" href="css/ux43.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux44.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux45.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/rebuild.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/theme-system.css?v=pk-20261216-r6">
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5.5L12 2l8 3.5V21M2 21h20M8 8h1m6 0h1M8 12h1m6 0h1M8 16h1m6 0h1M10 21v-3h4v3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8m-4-5v5"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/><path d="M18 11h.01"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M13 2v7h7M8 14h8m-8 4h8"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1"/><path d="M2 8h18v5h-5a2 2 0 0 1 0-4h5"/><path d="M15 11.5h.01"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="8" cy="8" r="1.3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5 8.5 8.5 0 1 0 20.5 14.3Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 13h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.8m0 3.2h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  </svg>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <main id="auth-view" class="auth-view">
+    <section class="auth-showcase" aria-label="PrintKiosk introduction">
+      <a class="brand brand-on-dark" href="#home" aria-label="PrintKiosk home">
+        <span class="brand-mark"><img src="assets/logo/printkiosk-mark.svg" alt="" width="36" height="36"></span>
+        <span class="brand-copy"><strong>PrintKiosk</strong><small>PRINTING, CONNECTED.</small></span>
+      </a>
+      <div class="showcase-copy">
+        <span class="eyebrow eyebrow-light">THE PRINT OPERATIONS PLATFORM</span>
+        <h1>Make every print job<br><em>move with purpose.</em></h1>
+        <p>One simple place to manage your shops, connected computers, printers and customer orders.</p>
+        <div class="showcase-points">
+          <div><span class="point-icon"><svg><use href="#i-building"/></svg></span><span><b>Multi-business by design</b><small>Built around businesses, shops and printers.</small></span></div>
+          <div><span class="point-icon"><svg><use href="#i-printer"/></svg></span><span><b>Printer-ready architecture</b><small>Designed to connect physical print operations.</small></span></div>
+          <div><span class="point-icon"><svg><use href="#i-shield"/></svg></span><span><b>Security from the foundation</b><small>Access governed by Supabase and database policies.</small></span></div>
+        </div>
+      </div>
+      <div class="showcase-foot"><span>BUILT FOR THE WAY PRINT BUSINESSES WORK</span><span>KENYA · KES READY</span></div>
+      <div class="showcase-orbit orbit-one"></div><div class="showcase-orbit orbit-two"></div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-panel-top"><span class="auth-mobile-brand"><img src="assets/logo/printkiosk-mark.svg" alt="" width="30" height="30"><b>PrintKiosk</b></span><button id="auth-theme-toggle" class="icon-button" data-theme-toggle type="button" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></div>
+      <div class="auth-card-wrap">
+        <div class="auth-card">
+          <div class="auth-heading"><span class="eyebrow" id="auth-eyebrow">WELCOME BACK</span><h2 id="auth-title">Sign in to PrintKiosk</h2><p id="auth-description">Use your PrintKiosk account to continue.</p></div>
+
+          <form id="sign-in-form" method="post" action="./" class="auth-form" novalidate>
+            <label class="field-label" for="signin-email">Email address</label>
+            <input id="signin-email" type="email" autocomplete="email" placeholder="you@business.com" required>
+            <div class="field-row"><label class="field-label" for="signin-password">Password</label><button class="text-button" type="button" data-auth-view="reset">Forgot password?</button></div>
+            <div class="password-field"><input id="signin-password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-toggle-password="signin-password" aria-label="Show password">Show</button></div>
+            <button class="button button-primary button-full" type="submit"><span>Sign in securely</span><svg><use href="#i-arrow"/></svg></button>
+            <p class="form-feedback" id="signin-feedback" aria-live="polite"></p>
+          </form>
+
+          <form id="sign-up-form" method="post" action="./" class="auth-form is-hidden" novalidate>
+            <label class="field-label" for="signup-name">Your name <span class="optional-label">Optional</span></label>
+            <input id="signup-name" type="text" autocomplete="name" placeholder="How should we address you?" maxlength="80">
+            <label class="field-label" for="signup-email">Email address</label>
+            <input id="signup-email" type="email" autocomplete="email" placeholder="you@business.com" required>
+            <label class="field-label" for="signup-password">Create a password</label>
+            <div class="password-field"><input id="signup-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required><button class="password-toggle" type="button" data-toggle-password="signup-password" aria-label="Show password">Show</button></div>
+            <button class="button button-primary button-full" type="submit"><span>Create account</span><svg><use href="#i-arrow"/></svg></button>
+            <p class="form-feedback" id="signup-feedback" aria-live="polite"></p>
+            <p class="fine-print">By creating an account, you agree to use PrintKiosk responsibly. Business access is assigned separately.</p>
+          </form>
+
+          <form id="reset-form" method="post" action="./" class="auth-form is-hidden" novalidate>
+            <label class="field-label" for="reset-email">Account email</label>
+            <input id="reset-email" type="email" autocomplete="email" placeholder="you@business.com" required>
+            <button class="button button-primary button-full" type="submit"><span>Send reset link</span><svg><use href="#i-arrow"/></svg></button>
+            <p class="form-feedback" id="reset-feedback" aria-live="polite"></p>
+          </form>
+
+          <form id="recovery-form" method="post" action="./" class="auth-form is-hidden" novalidate>
+            <label class="field-label" for="recovery-password">New password</label>
+            <div class="password-field"><input id="recovery-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required><button class="password-toggle" type="button" data-toggle-password="recovery-password" aria-label="Show password">Show</button></div>
+            <label class="field-label" for="recovery-confirm">Confirm new password</label>
+            <input id="recovery-confirm" type="password" autocomplete="new-password" placeholder="Enter it again" required>
+            <button class="button button-primary button-full" type="submit"><span>Update password</span><svg><use href="#i-arrow"/></svg></button>
+            <p class="form-feedback" id="recovery-feedback" aria-live="polite"></p>
+          </form>
+
+          <div id="google-auth-actions" class="google-auth-actions">
+            <div class="auth-divider"><span>OR</span></div>
+            <button class="google-auth-button" id="google-sign-in" type="button"><span class="google-glyph" aria-hidden="true">G</span><span>Continue with Google</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></button>
+            <p class="form-feedback" id="google-feedback" aria-live="polite"></p>
+          </div>
+          <div class="auth-switch" id="auth-switch"><span>New to PrintKiosk?</span><button type="button" class="text-button" data-auth-view="signup">Create an account</button></div>
+          <div class="auth-secure-note"><svg><use href="#i-lock"/></svg><span>Your sign-in is handled securely by Supabase Auth.</span></div>
+          <a class="auth-device-link" href="connect.html"><span class="auth-device-link-copy"><strong>On the shop laptop?</strong><small>Display the pairing QR on this laptop. Your admin phone only scans it.</small></span><span aria-hidden="true">→</span></a>
+          <div class="auth-config-warning is-hidden" id="config-warning">Supabase is not configured. Check <code>js/config.js</code>.</div>
+        </div>
+      </div>
+      <div class="auth-bottom"><span>© <span id="auth-year"></span> PrintKiosk</span><span>Secure business access</span></div>
+    </section>
+  </main>
+
+  <div id="app-view" class="app-shell is-hidden">
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand"><a class="brand" href="#dashboard"><span class="brand-mark"><img src="assets/logo/printkiosk-mark.svg" alt="" width="34" height="34"></span><span class="brand-copy"><strong>PrintKiosk</strong><small>OPERATIONS CLOUD</small></span></a><button class="icon-button sidebar-close" id="sidebar-close" aria-label="Close navigation" type="button"><svg><use href="#i-close"/></svg></button></div>
+      <div class="workspace-switcher"><span class="workspace-avatar">P</span><span class="workspace-switcher-copy"><small>YOUR BUSINESS</small><b>PrintKiosk</b><select id="workspace-select" aria-label="Choose business" disabled><option>No business selected</option></select></span><span class="workspace-status-dot"></span></div>
+      <nav class="side-nav">
+        <span class="nav-caption">BUSINESS</span>
+        <a class="nav-link is-active" href="#dashboard" data-route="dashboard"><svg><use href="#i-grid"/></svg><span>Overview</span></a>
+        <a class="nav-link" href="#printers" data-route="printers"><svg><use href="#i-printer"/></svg><span>Devices & QR</span></a>
+        <a class="nav-link" href="#businesses" data-route="businesses"><svg><use href="#i-building"/></svg><span>Business</span></a>
+        <span class="nav-caption nav-caption-spaced">OPERATIONS</span>
+        <a class="nav-link" href="#jobs" data-route="jobs"><svg><use href="#i-file"/></svg><span>Print orders</span></a>
+        <a class="nav-link" href="#performance" data-route="performance"><svg><use href="#i-wallet"/></svg><span>Performance</span></a>
+        <a class="nav-link" href="#settings" data-route="settings"><svg><use href="#i-shield"/></svg><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-bottom"><div class="sidebar-help"><span class="help-icon"><svg><use href="#i-help"/></svg></span><div><b>Getting started</b><small>Setup guide & project status</small><a href="START-HERE.txt" target="_blank" rel="noopener">Read the guide <svg><use href="#i-arrow"/></svg></a></div></div><a href="#account" data-route="account" class="account-mini"><span class="avatar" id="sidebar-avatar">P</span><span class="account-mini-copy"><b id="sidebar-user-name">Your account</b><small id="sidebar-user-email">Signed in</small></span><svg class="account-mini-more"><use href="#i-dots"/></svg></a></div>
+    </aside>
+    <button id="sidebar-backdrop" class="sidebar-backdrop" aria-label="Close navigation" type="button" tabindex="-1"></button>
+
+    <section class="workspace-area">
+      <header class="topbar">
+        <div class="topbar-left"><button id="sidebar-open" class="icon-button mobile-menu-button" aria-label="Open navigation" type="button"><svg><use href="#i-menu"/></svg></button><div class="breadcrumb"><span>PrintKiosk</span><i>/</i><b id="breadcrumb-current">Overview</b></div></div>
+        <div class="topbar-actions"><div class="connection-pill" id="connection-pill"><span class="connection-dot"></span><span>Checking connection</span></div><button id="theme-toggle" class="icon-button" data-theme-toggle aria-label="Switch colour theme" type="button"><svg><use href="#i-moon"/></svg></button><button id="topbar-account" class="topbar-avatar" aria-label="Open account" type="button">P</button></div>
+      </header>
+      <main id="page-content" class="page-content" tabindex="-1"></main>
+      <footer class="app-footer"><span>PrintKiosk <span class="footer-separator">·</span> Business operations release</span><span>Secure operations, built to scale</span></footer>
+    </section>
+  </div>
+
+  <script>
+    // Critical auth-screen controls work independently of the Supabase SDK/CDN.
+    (() => {
+      const protectedAuthForms = new Set(['sign-in-form', 'sign-up-form', 'reset-form', 'recovery-form']);
+      document.addEventListener('submit', event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !protectedAuthForms.has(form.id)) return;
+        if (window.__PRINTKIOSK_AUTH_BRIDGE_LOADED__ === true) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const feedbackId = ({'sign-in-form':'signin-feedback','sign-up-form':'signup-feedback','reset-form':'reset-feedback','recovery-form':'recovery-feedback'})[form.id];
+        const feedback = document.getElementById(feedbackId);
+        if (feedback) {
+          feedback.textContent = 'Secure sign-in could not load. Refresh this page and try again. No account details were submitted.';
+          feedback.classList.add('is-error');
+        }
+      }, true);
+      document.addEventListener('click', event => {
+        const authSwitch = event.target.closest('[data-auth-view]');
+        if (authSwitch) {
+          event.preventDefault();
+          const view = authSwitch.dataset.authView;
+          const formMap = { signin: 'sign-in-form', signup: 'sign-up-form', reset: 'reset-form', recovery: 'recovery-form' };
+          if (!formMap[view]) return;
+          Object.entries(formMap).forEach(([key, id]) => {
+            const form = document.getElementById(id);
+            if (form) form.classList.toggle('is-hidden', key !== view);
+          });
+          const googleActions = document.getElementById('google-auth-actions');
+          if (googleActions) googleActions.classList.toggle('is-hidden', !['signin','signup'].includes(view));
+          const googleFeedback = document.getElementById('google-feedback');
+          if (googleFeedback) { googleFeedback.textContent = ''; googleFeedback.classList.remove('is-error'); }
+
+          const copy = {
+            signin: ['WELCOME BACK', 'Sign in to PrintKiosk', 'Use your PrintKiosk account to continue.'],
+            signup: ['GET STARTED', 'Create your PrintKiosk account', 'Set up your personal sign-in to get started.'],
+            reset: ['ACCOUNT RECOVERY', 'Reset your password', 'We will send a secure reset link to your email address.'],
+            recovery: ['CHOOSE A NEW PASSWORD', 'Secure your account', 'Set a new password to finish account recovery.']
+          }[view];
+          const ids = ['auth-eyebrow', 'auth-title', 'auth-description'];
+          ids.forEach((id, index) => { const node = document.getElementById(id); if (node) node.textContent = copy[index]; });
+          const switcher = document.getElementById('auth-switch');
+          if (switcher) {
+            switcher.classList.toggle('is-hidden', view === 'recovery');
+            if (view === 'signup') switcher.innerHTML = '<span>Already have an account?</span><button type="button" class="text-button" data-auth-view="signin">Sign in</button>';
+            else if (view === 'reset' || view === 'recovery') switcher.innerHTML = '<span>Remembered your password?</span><button type="button" class="text-button" data-auth-view="signin">Back to sign in</button>';
+            else switcher.innerHTML = '<span>New to PrintKiosk?</span><button type="button" class="text-button" data-auth-view="signup">Create an account</button>';
+          }
+          if (view === 'reset') {
+            const source = document.getElementById('signin-email');
+            const target = document.getElementById('reset-email');
+            if (source && target && source.value.trim()) target.value = source.value.trim();
+          }
+          return;
+        }
+        const toggle = event.target.closest('[data-toggle-password]');
+        if (toggle) {
+          const field = document.getElementById(toggle.dataset.togglePassword);
+          if (!field) return;
+          const show = field.type === 'password';
+          field.type = show ? 'text' : 'password';
+          toggle.textContent = show ? 'Hide' : 'Show';
+          toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        }
+      });
+    })();
+  </script>
+  <script defer src="js/theme-controls.js?v=pk-20261216-r6"></script>
+  <script src="js/qrcode.js?v=pk-20261216-r6"></script>
+  <script src="js/auth-bridge.js?v=pk-20261216-r6"></script>
+  <script type="module" src="js/app.js?v=pk-20261216-r6"></script>
+</body>
+</html>

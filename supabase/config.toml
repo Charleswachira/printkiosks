@@ -1,0 +1,10 @@
+project_id = "ptkstyazbtzjqfcglunu"
+
+[functions.mpesa-stk-push]
+verify_jwt = true
+
+[functions.mpesa-query]
+verify_jwt = true
+
+[functions.mpesa-callback]
+verify_jwt = false

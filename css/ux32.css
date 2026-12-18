@@ -1,0 +1,109 @@
+/* PrintKiosk pk-20261216-r6 — simplified physical setup and cleaner responsive hierarchy. */
+#app-view .page-heading p { max-width: 780px; font-size: 13px; line-height: 1.65; }
+#app-view .panel { margin-top: 18px; border-radius: 17px; }
+#app-view .panel-header { padding: 18px 20px 12px; }
+#app-view .panel-body { padding: 18px 20px 20px; }
+#app-view .quick-actions { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#app-view .quick-action { min-height: 104px; padding: 17px; border-radius: 14px; }
+#app-view .quick-action b { font-size: 13px; }
+#app-view .quick-action small { font-size: 11px; line-height: 1.55; }
+#app-view .setup-steps { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.shop-device-card { overflow:hidden; border:1px solid var(--line); border-radius:19px; background:var(--surface); margin:16px 0; box-shadow:0 10px 34px rgba(18,36,58,.055); }
+.shop-device-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:20px 22px; background:linear-gradient(135deg,var(--surface-soft),var(--surface)); border-bottom:1px solid var(--line); }
+.shop-device-heading h2 { margin:5px 0 3px; font-size:22px; letter-spacing:-.035em; }
+.shop-device-heading p { margin:0; color:var(--muted); font-size:12px; }
+.shop-device-count { border-radius:30px; background:var(--accent-soft); color:var(--accent-strong); padding:8px 12px; font-size:11px; font-weight:800; white-space:nowrap; }
+.computer-zone,.printer-zone { padding:19px 22px 21px; }
+.printer-zone { border-top:1px solid var(--line); background:color-mix(in srgb,var(--surface-soft) 40%,transparent); }
+.zone-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.zone-heading b { font-size:14px; }
+.zone-heading small { color:var(--muted); font-size:11px; }
+.computer-empty { display:flex; align-items:center; gap:16px; padding:20px; border:1px dashed var(--line-strong); border-radius:15px; background:var(--surface); }
+.computer-empty-icon { display:grid; flex:0 0 52px; width:52px; height:52px; place-items:center; border-radius:15px; background:var(--accent-soft); color:var(--accent-strong); font-size:25px; }
+.computer-empty b { font-size:14px; }
+.computer-empty p { margin:6px 0 13px; color:var(--muted); font-size:12px; line-height:1.65; }
+.computer-card { padding:16px; margin:11px 0; border:1px solid var(--line); border-radius:15px; background:var(--surface); }
+.computer-card-head { display:flex; align-items:center; gap:11px; }
+.computer-avatar,.printer-illustration { display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px; border-radius:12px; background:var(--accent-soft); color:var(--accent-strong); }
+.computer-card-head>div:nth-child(2) { display:grid; gap:4px; min-width:0; }
+.computer-card-head b { font-size:13px; }
+.computer-card-head small,.computer-card-meta { color:var(--muted); font-size:11px; }
+.computer-card-head .connection-state { margin-left:auto; }
+.computer-card-meta { margin:8px 0 14px 51px; }
+.detected-printers-heading { display:flex; justify-content:space-between; gap:10px; margin:0 0 9px; font-size:12px; }
+.detected-printers-heading small { color:var(--muted); font-size:11px; }
+.detected-printer-list { display:grid; gap:8px; }
+.detected-printer { display:flex; align-items:center; gap:10px; padding:11px; border:1px solid var(--line); border-radius:12px; background:var(--surface-soft); }
+.detected-printer-icon { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; border-radius:9px; background:var(--surface); color:var(--accent-strong); }
+.detected-printer-copy { display:grid; gap:4px; min-width:0; flex:1; }
+.detected-printer-copy b { overflow-wrap:anywhere; font-size:12px; }
+.detected-printer-copy small { overflow-wrap:anywhere; color:var(--muted); font-size:10px; }
+.button-small { min-height:34px; padding:0 11px; font-size:11px; }
+.device-empty { padding:14px; color:var(--muted); background:var(--surface-soft); border:1px dashed var(--line); border-radius:11px; font-size:11px; line-height:1.65; }
+.computer-card-actions,.add-computer-row { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:12px; }
+.shop-printer-list { display:grid; gap:11px; }
+.shop-printer-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:15px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.shop-printer-main { display:flex; align-items:center; gap:12px; min-width:0; }
+.shop-printer-main>div:last-child { display:grid; gap:5px; min-width:0; }
+.shop-printer-main b { font-size:13px; overflow-wrap:anywhere; }
+.shop-printer-main small { color:var(--muted); font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+.printer-ready-state { display:inline-flex; width:fit-content; margin-top:3px; font-size:10px; font-weight:750; }
+.printer-ready-state.is-ready { color:var(--green); }
+.printer-ready-state.is-pending { color:#a46b17; }
+.printer-ready-state.is-offline { color:var(--muted); }
+.shop-printer-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.shop-printer-actions .button,.computer-card-actions .button { min-height:39px; }
+.printer-duplicate-note { color:#a46b17 !important; font-weight:750; }
+.inline-portal-form { display:grid; grid-template-columns:minmax(180px,1fr) minmax(220px,1.5fr) auto; align-items:center; gap:13px; }
+.inline-portal-form>div { display:grid; gap:4px; }
+.inline-portal-form b { font-size:13px; }
+.inline-portal-form small { color:var(--muted); font-size:10px; line-height:1.55; }
+.inline-portal-form input { min-width:0; min-height:42px; padding:0 11px; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); color:var(--ink); }
+.connection-short-guide { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.connection-short-guide>div { display:grid; gap:7px; align-content:start; min-height:128px; padding:15px; border:1px solid var(--line); border-radius:13px; background:var(--surface-soft); }
+.connection-short-guide span { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; background:var(--accent-strong); color:white; font-size:11px; font-weight:800; }
+.connection-short-guide b { font-size:12px; }
+.connection-short-guide small { color:var(--muted); font-size:11px; line-height:1.6; }
+.connection-note { margin:14px 0 0; padding:13px 15px; border:1px solid var(--line); border-radius:12px; background:var(--surface-soft); color:var(--muted); font-size:12px; line-height:1.65; }
+.connection-help { margin:14px 0 0; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.connection-help summary { padding:13px 0; color:var(--accent-strong); font-size:12px; font-weight:800; cursor:pointer; }
+.connection-help>div { display:grid; gap:5px; padding:0 0 14px; }
+.connection-help b { margin-top:7px; font-size:12px; }
+.connection-help p { margin:0; color:var(--muted); font-size:11px; line-height:1.65; }
+.connection-help code { padding:2px 5px; border-radius:5px; background:var(--surface-soft); color:var(--ink); }
+.settings-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.settings-choice { display:grid; gap:7px; min-height:112px; padding:16px; text-align:left; border:1px solid var(--line); border-radius:13px; background:var(--surface); color:var(--ink); cursor:pointer; }
+.settings-choice b { font-size:13px; }
+.settings-choice small { color:var(--muted); font-size:11px; line-height:1.55; }
+.settings-choice span { justify-self:end; color:var(--accent-strong); font-size:11px; font-weight:800; }
+.settings-subnav { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:12px; background:var(--surface-soft); }
+.settings-subnav button { padding:9px 13px; border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:11px; font-weight:750; cursor:pointer; }
+.settings-subnav button.is-current { background:var(--surface); color:var(--accent-strong); box-shadow:0 1px 4px rgba(15,35,58,.08); }
+.settings-choice:focus-visible,.settings-subnav button:focus-visible { outline:3px solid color-mix(in srgb,var(--accent) 30%,transparent); outline-offset:2px; }
+.detected-printer-link { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+.detected-printer-link select { max-width:200px; min-height:34px; padding:0 9px; border:1px solid var(--line-strong); border-radius:8px; background:var(--surface); color:var(--ink); font-size:11px; }
+@media(max-width:900px) { #app-view .setup-steps { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:700px) {
+  .shop-device-heading { align-items:flex-start; padding:16px; }
+  .computer-zone,.printer-zone { padding:15px; }
+  .zone-heading { display:grid; gap:4px; }
+  .computer-empty { align-items:flex-start; flex-direction:column; }
+  .shop-printer-card { align-items:flex-start; flex-direction:column; }
+  .shop-printer-actions { width:100%; justify-content:stretch; }
+  .shop-printer-actions>* { flex:1 1 145px; min-width:0; }
+  .inline-portal-form { grid-template-columns:1fr; }
+  .connection-short-guide { grid-template-columns:1fr; }
+  .connection-short-guide>div { min-height:0; }
+  #app-view .setup-steps { grid-template-columns:1fr 1fr; }
+  #app-view .quick-actions { grid-template-columns:1fr; }
+  .settings-choice-grid { grid-template-columns:1fr; }
+  .settings-subnav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .detected-printer { align-items:flex-start; flex-wrap:wrap; }
+  .detected-printer-copy { flex-basis:calc(100% - 48px); }
+  .detected-printer-link { width:100%; justify-content:stretch; }
+  .detected-printer-link>* { flex:1 1 auto; max-width:none !important; }
+  .computer-card-actions { justify-content:stretch; }
+  .computer-card-actions>* { flex:1 1 140px; }
+}
+@media print { .shop-device-card,.computer-card { break-inside:avoid; } }
+.field-help { display:block; margin-top:6px; color:var(--muted); font-size:11px; line-height:1.55; font-weight:400; }
