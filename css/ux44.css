@@ -1,4 +1,4 @@
-/* PrintKiosk pk-20261218-r7fix1 — Devices & QR visual correction */
+/* PrintKiosk pk-20261218-r10-desk-qr — Devices & QR visual correction */
 .pk-role-banner{align-items:flex-start;padding:clamp(15px,2.2vw,22px);gap:15px;border-radius:20px}
 .pk-role-banner>div:last-child{min-width:0;flex:1}
 .pk-role-banner h2{font-size:clamp(16px,2vw,19px);line-height:1.28}

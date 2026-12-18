@@ -19,9 +19,9 @@ A Daraja setup is **not one key**. STK Push requires the Consumer Key, Consumer 
    .\DEPLOY-PRINTKIOSK-SUPABASE.ps1
    ```
 
-4. The helper checks whether the Supabase CLI is already authenticated. If not, it asks you to sign in with a Personal Access Token. On the first project link, enter the existing database password when asked. The script then applies both `202612160001_mpesa_payment_attempts.sql` and `202612160002_printer_customer_qr_tokens.sql`, securely prompts for the Daraja fields, stores them as Edge Function secrets, and deploys `mpesa-stk-push`, `mpesa-query`, and `mpesa-callback`.
-5. The script removes its temporary local secrets file when finished. Do not copy the secrets into `js/config.js`, HTML, JavaScript, the Netlify site, or this ZIP.
-6. Deploy the ZIP contents to the **existing** Netlify site: `https://peppy-strudel-fc2431.netlify.app`. Do not create another site.
+4. The helper checks whether the Supabase CLI is already authenticated. If not, it asks you to sign in with a Personal Access Token. On the first project link, enter the existing database password when asked. The script applies all pending migration files in this project folder, including the additive shop-desk QR migration, securely prompts for the Daraja fields, stores them as Edge Function secrets, and deploys `mpesa-stk-push`, `mpesa-query`, and `mpesa-callback`.
+5. The script removes its temporary local secrets file when finished. Do not copy the secrets into `js/config.js`, HTML, JavaScript, the GitHub Pages website, or this ZIP.
+6. Deploy the ZIP contents to the existing GitHub Pages repository at `https://github.com/charleswachira/printkiosk`. Upload the website contents to the repository root (not a nested folder).
 
 ## How payment verification works
 

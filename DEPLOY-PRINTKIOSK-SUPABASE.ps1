@@ -39,7 +39,7 @@ Write-Host 'Supabase may ask for the database password you created for this proj
 if ($LASTEXITCODE -ne 0) { throw 'Could not link the existing Supabase project.' }
 
 Write-Host ''
-Write-Host 'STEP 3 / 4 · Apply both additive database migrations' -ForegroundColor Cyan
+Write-Host 'STEP 3 / 4 · Apply pending additive database migrations (including the shop-desk QR migration)' -ForegroundColor Cyan
 & supabase db push --project-ref $ProjectRef
 if ($LASTEXITCODE -ne 0) { throw 'The database migration did not complete. Do not continue until the error is resolved.' }
 
@@ -95,7 +95,7 @@ foreach ($functionName in @('mpesa-stk-push','mpesa-query','mpesa-callback')) {
 
 Write-Host ''
 Write-Host 'Supabase migration, Daraja secrets and Edge Functions are deployed.' -ForegroundColor Green
-Write-Host 'Next: deploy the website files to the EXISTING Netlify site, then test with a sandbox payment.'
+Write-Host 'Next: upload the website contents to the existing GitHub Pages repository, then test with a sandbox payment.'
 Write-Host 'Never paste a Daraja secret, Supabase secret key or database password into js/config.js.'
 Write-Host ''
 Read-Host 'Press Enter to close'

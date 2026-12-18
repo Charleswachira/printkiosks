@@ -55,7 +55,7 @@
     if (/origin_mismatch|origin mismatch/i.test(raw)) return 'Google rejected this website origin. Add the current website origin shown below to the OAuth client’s Authorized JavaScript origins.';
     if (/invalid_client|unauthorized_client|client authentication failed/i.test(raw)) return 'Google OAuth credentials are missing or incorrect. Check that the Web Client ID and Client Secret in Supabase exactly match the Google Cloud OAuth client.';
     if (/access_denied/i.test(raw)) return 'Google sign-in was cancelled or access was denied. Try again and complete the Google consent screen.';
-    if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(raw)) return 'Supabase rejected the return address. Add this exact Netlify URL to Authentication → URL Configuration → Redirect URLs.';
+    if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(raw)) return 'Supabase rejected the return address. Add the exact GitHub Pages return URL, including /printkiosk/index.html, to Authentication → URL Configuration → Redirect URLs.';
     if (/rate limit|too many requests/i.test(raw)) return 'Too many attempts. Wait a little before trying again.';
     if (/invalid api key/i.test(raw)) return 'Supabase rejected the public API key. Check that the project URL and public key belong together.';
     if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) return 'Could not reach Supabase. Check your internet connection and try again.';
@@ -64,9 +64,9 @@
   async function authModules() {
     if (!clientPromise) {
       clientPromise = (async () => {
-        const sdk = await import('./supabase.js?v=pk-20261218-r7fix1');
+        const sdk = await import('./supabase.js?v=pk-20261218-r10-desk-qr');
         await sdk.initializeSupabase();
-        const auth = await import('./auth/auth-service.js?v=pk-20261218-r7fix1');
+        const auth = await import('./auth/auth-service.js?v=pk-20261218-r10-desk-qr');
         return auth;
       })().catch(error => { clientPromise = null; throw error; });
     }

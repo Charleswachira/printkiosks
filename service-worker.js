@@ -1,5 +1,5 @@
 /* PrintKiosk static-shell cache. Authenticated Supabase/API responses are never cached. */
-const BUILD = 'pk-20261218-r7fix1';
+const BUILD = 'pk-20261218-r10-desk-qr';
 const CACHE_NAME = `printkiosk-shell-${BUILD}`;
 const V = `?v=${BUILD}`;
 const APP_SHELL = [
@@ -8,7 +8,7 @@ const APP_SHELL = [
   `./js/app.js${V}`, `./js/customer.js${V}`, `./js/theme-controls.js${V}`, `./js/pair-connect.js${V}`, `./js/pair-approve.js${V}`, `./js/qrcode.js${V}`, `./js/auth-bridge.js${V}`, `./js/config.js${V}`, `./js/supabase.js${V}`,
   `./js/auth/auth-service.js${V}`, `./js/device-role.js${V}`, `./js/services/database-diagnostics.js${V}`,
   `./js/components/toast.js${V}`, `./js/utils/dom.js${V}`,
-  `./agent/PrintKiosk-Agent.ps1${V}`,
+  `./agent/PrintKiosk-Agent.ps1${V}`, `./agent/Install-PrintKiosk-Connector.ps1${V}`, `./agent/Remove-PrintKiosk-Connector.ps1${V}`, `./css/etlas-finish.css${V}`,
   './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/logo/printkiosk-mark.svg'
 ];
 
@@ -46,7 +46,7 @@ self.addEventListener('fetch', event => {
         const appShell = await caches.match(new URL('./index.html', self.location).href);
         if (appShell) return appShell;
       }
-      return new Response('PrintKiosk is offline. Reconnect to the internet and scan the printer QR again.', {
+      return new Response('PrintKiosk is offline. Reconnect to the internet and scan the shop QR again.', {
         status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
       });
     }));

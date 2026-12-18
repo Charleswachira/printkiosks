@@ -1,5 +1,5 @@
-import { APP_CONFIG } from '../config.js?v=pk-20261218-r7fix1';
-import { supabase, isSupabaseConfigured, supabaseStartupError } from '../supabase.js?v=pk-20261218-r7fix1';
+import { APP_CONFIG } from '../config.js?v=pk-20261218-r10-desk-qr';
+import { supabase, isSupabaseConfigured, supabaseStartupError } from '../supabase.js?v=pk-20261218-r10-desk-qr';
 
 function requireClient() {
   if (!isSupabaseConfigured || !supabase) {

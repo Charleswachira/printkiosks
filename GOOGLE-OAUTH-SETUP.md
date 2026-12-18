@@ -4,14 +4,14 @@ The Google button is wired to Supabase Auth. It cannot complete authentication u
 
 ## Values for the current deployment
 
-Use the production Netlify origin below. If your Netlify site URL has changed, use the exact origin where PrintKiosk is currently hosted instead.
+Use the GitHub Pages project site currently hosting PrintKiosk. The repository path is part of the application return URL; the JavaScript origin is only the host.
 
 - Google Cloud → Authorized JavaScript origins:
-  `https://peppy-strudel-fc2431.netlify.app`
+  `https://charleswachira.github.io`
 - Google Cloud → Authorized redirect URIs (the Supabase callback):
   `https://ptkstyazbtzjqfcglunu.supabase.co/auth/v1/callback`
 - Supabase → Authentication → URL Configuration → Redirect URLs:
-  `https://peppy-strudel-fc2431.netlify.app/index.html`
+  `https://charleswachira.github.io/printkiosk/index.html`
 
 ## Configure Google Cloud
 
@@ -26,7 +26,7 @@ Use the production Netlify origin below. If your Netlify site URL has changed, u
 1. Open the existing Supabase project `ptkstyazbtzjqfcglunu`.
 2. Go to Authentication → Sign In / Providers → Google and enable Google.
 3. Paste the Google Web Client ID and Client Secret into the provider fields and save.
-4. Open Authentication → URL Configuration. Set the Site URL to `https://peppy-strudel-fc2431.netlify.app` and add the exact `/index.html` return URL above to Redirect URLs.
+4. Open Authentication → URL Configuration. Set the Site URL to `https://charleswachira.github.io/printkiosk/` and add `https://charleswachira.github.io/printkiosk/index.html` to Redirect URLs. Also allow the project root URL if you use it as a return destination.
 5. Save and return to PrintKiosk. The app's sign-in screen includes a Google OAuth setup disclosure with the live origin, Supabase callback and app return URL for cross-checking.
 
 ## Verification sequence

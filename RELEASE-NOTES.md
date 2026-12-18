@@ -1,23 +1,50 @@
-# PrintKiosk R7 — Auth, pairing and operator experience repair
+# PrintKiosk R10 — Etlas shop-desk build
 
-## What changed
+## Shop and QR model
+- The public customer QR belongs to one shop desk/station, not to a physical printer or one Windows laptop.
+- The temporary staff-pairing QR remains a separate five-minute approval code: laptop displays it; admin phone scans it.
+- The permanent shop-desk customer QR is released after an approved laptop connector completes its first accepted heartbeat.
+- The private order-tracking QR remains per order.
+- Customers resolve live queues at scan time. One eligible printer is chosen automatically; multiple eligible printers are offered as a choice. Eligible queues must be physical, mapped to an authorised live agent for the desk, currently present in that agent's report, online and explicitly test-verified.
+- A stale/broken printer route no longer blocks other healthy printers at the same desk. Invalid printer routes are skipped while healthy eligible routes remain available.
+- Changing, adding or replacing a printer does not change the permanent desk QR.
+- Existing `printers.qr_token` values and current order-create/upload/finalize/tracking RPCs are retained. Legacy direct-printer links remain supported.
 
-- Pairing QR rendering now happens locally before the Supabase pairing RPC. The QR is visibly marked **NOT ACTIVE** until the backend acknowledges the pairing session. This distinguishes QR engine failures from missing/denied Supabase RPCs.
-- Pairing errors now identify common causes: missing `begin_printkiosk_laptop_pairing` function, permission/RLS denial, missing auth context, network failures and missing QR engine asset.
-- Pairing QR uses a secure UUID fallback for browsers that expose Web Crypto but not `crypto.randomUUID`. Polling starts only after the backend confirms activation.
-- Device role detection now reads mobile OS/platform signals before viewport fallback. Android/iOS and iPad desktop mode are treated as admin-phone/tablet roles; Windows touch laptops remain laptop roles. Manual overrides remain available, with a reset-to-automatic control.
-- Google OAuth error feedback now distinguishes disabled provider, bad client credentials, origin mismatch and callback mismatch. The login screen displays the exact current app origin/return URL and the Supabase callback URL to register. The browser now relies on Supabase’s automatic OAuth redirect rather than attempting a second competing navigation. A dedicated `GOOGLE-OAUTH-SETUP.md` documents the required owner-side setup.
-- Settings now includes working per-device theme selection, comfortable/compact density, reduced motion, high contrast, default landing page and optional automatic dashboard refresh.
-- Added a Ctrl+K / Command+K quick launcher for main PrintKiosk areas.
-- Reworked the sign-in experience with a workflow preview, more refined auth card and a visible Google OAuth setup guide.
-- Bumped the service-worker cache to R7 and added the new assets to precache.
+## Printer operations
+- Manual printer registration is explicitly an inventory/profile record only. It stays offline and has no Windows queue mapping until a laptop discovers and links the exact queue.
+- A Windows queue mapping records the host agent, queue name, driver/version, port and PnP identity. Changing the hardware/port/driver mapping clears its prior physical-test approval.
+- Virtual queues (Fax, OneNote, XPS, Microsoft Print to PDF and other virtual/document-output queues) are blocked from customer printing.
+- Physical test confirmation remains a separate owner/manager action after paper is observed coming out of the intended device.
 
-## What still requires account-owner configuration
+## Customer portal
+- Added a safe customer-page preview at `customer.html?preview=1`, accessible from Devices & QR and on a second phone. It uses sample printers and does not upload files, request payment or create jobs.
+- Live desk URLs resolve against the shop's current available printer set. When no eligible printer exists the portal gives a clear unavailable message and does not accept an order.
+- When one printer's resolver fails, other valid printer routes can still be offered.
+- Customer copy is simplified and the Etlas Enterprise contact `0712131275` is shown in the customer help/footer areas.
+- Fixed the customer header brand, secure-upload badge and theme control contrast against both light and dark surfaces.
 
-Google OAuth cannot be activated by website JavaScript alone. A Google Web OAuth Client ID and Client Secret must be created in Google Cloud, enabled in Supabase Authentication → Sign In / Providers → Google, and the exact callback/return URLs must be allowlisted. Do not put the Google Client Secret into the website.
+## Windows connector diagnostics
+- Reports OS edition/version/build, computer manufacturer/model, CPU, memory, system-drive capacity/free space, uptime, PowerShell version/edition, Print Spooler, active physical network adapters, local IPv4/gateway/DNS configuration, installed printer drivers, Device Manager printer devices, related USB devices, recent PrintService warning metadata and detailed printer queue/driver/port/capability information.
+- First connector start writes a readable diagnostic summary to the foreground window or background log. The admin dashboard includes expandable driver, PnP, USB, network and PrintService details.
+- Full document names and PrintService event message bodies are not uploaded. Network diagnostics do include private LAN IP/gateway/DNS details and are visible to authorised business users.
+- The connector remains a signed-in user-session scheduled task, not a LocalSystem Windows service, to retain access to that Windows user's printer queues.
+- Added a one-off `-TestPrinter` mode that prints only a local test page and does not send a heartbeat or claim a customer job.
 
-The laptop pairing page calls the existing database RPC `begin_printkiosk_laptop_pairing` and status RPC `get_printkiosk_laptop_pairing_status`. Those RPCs are not defined in this package's migrations; the R7 page now reports a missing or denied RPC explicitly rather than silently leaving a blank QR card.
+## Data preservation and deployment
+- New migration `202612180001_shop_desk_customer_qr.sql` is additive. It adds/backfills `stations.customer_qr_token` and adds a read-only station resolver. It does not drop/reset business, shop, printer, file, payment or order data and does not replace current print-job RPCs.
+- Upload the flat ZIP contents to the root of the existing GitHub Pages repository `charleswachira/printkiosk`.
+- Apply the new migration to the existing Supabase project before relying on the permanent customer desk QR.
+- Existing Supabase project and Google OAuth integration are retained; Google OAuth client credentials still belong in Google Cloud/Supabase configuration, not in GitHub source.
+- Daraja secrets remain in Supabase Edge Function secrets.
 
-## Verification boundary
+## Local verification
+- All JavaScript modules and inline HTML scripts parse successfully.
+- HTML script/style references resolve to files in the ZIP.
+- Manifest JSON parses; stylesheet brace balance is valid.
+- QR generation is decoded locally for shop-desk, laptop-pairing and order-tracking URL payloads using the bundled QR engine. This is not a physical phone-camera test.
+- Windows PowerShell scripts are statically reviewed only; this environment does not run native Windows PowerShell.
+- Live Supabase schema/RLS, Google OAuth, Daraja Sandbox, physical Windows printer queues and actual print output still require acceptance testing on the owner's accounts/devices.
 
-QR engine generation was tested locally for the staff-pairing, customer-printer and private order-tracking URL shapes; each generated QR image was decoded back to its exact URL. Device-role detection was exercised against Android mobile, Android desktop-mode, iPad desktop-mode, Windows touch-laptop and manual-override cases. JavaScript syntax, stylesheet/asset references, duplicate HTML IDs, service-worker asset references and ZIP integrity are checked. This environment cannot access the user's live Supabase dashboard, Google Cloud OAuth settings, Netlify deployment, Safaricom credentials or a physical Windows printer. A real Google redirect/callback and real pairing approval therefore remain live integration tests, not claims of local success.
+
+QA RECORD
+- See QA-RESULTS-R10.md for exactly what was checked and what still requires live account, Windows, phone-camera and physical printer testing.

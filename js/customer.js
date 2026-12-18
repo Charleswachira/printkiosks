@@ -1,10 +1,14 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r7fix1';
-import { supabase, initializeSupabase } from './supabase.js?v=pk-20261218-r7fix1';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10-desk-qr';
+import { supabase, initializeSupabase } from './supabase.js?v=pk-20261218-r10-desk-qr';
 
 const host = document.querySelector('#customer-content');
 const params = new URLSearchParams(location.search);
-const printerToken = params.get('printer');
+const printerToken = params.get('printer'); // Legacy direct-printer URL remains supported.
 const stationToken = params.get('station');
+const previewMode = params.get('preview') === '1';
+let activePrinterToken = printerToken;
+let stationPrinterTargets = [];
+const routeIdentity = stationToken || printerToken || 'no-printer';
 const jobToken = params.get('job');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const statusLabels = {
@@ -15,8 +19,8 @@ const statusLabels = {
   completed: 'Completed · ready for collection', failed: 'Print issue · speak to the shop',
   cancelled: 'Cancelled', expired: 'Ticket expired'
 };
-const pendingKey = `printkiosk-pending-upload:${printerToken || 'no-printer'}`;
-const uncertainKey = `printkiosk-order-create-uncertain:${printerToken || 'no-printer'}`;
+const pendingKey = `printkiosk-pending-upload:${routeIdentity}`;
+const uncertainKey = `printkiosk-order-create-uncertain:${routeIdentity}`;
 let uncertainCreationMemory = null;
 let activeTarget = null;
 let trackingTimer = null;
@@ -94,7 +98,7 @@ function clearPending() {
 function readUncertainCreation() {
   try {
     const value = JSON.parse(localStorage.getItem(uncertainKey) || 'null');
-    if (value?.printerToken === printerToken && value?.startedAt) return value;
+    if ((value?.routeIdentity === routeIdentity || value?.printerToken === activePrinterToken) && value?.startedAt) return value;
   } catch (_) { /* Use in-memory state when storage is unavailable. */ }
   return uncertainCreationMemory;
 }
@@ -127,7 +131,8 @@ async function start() {
   document.querySelector('#customer-year').textContent = String(new Date().getFullYear());
   host.addEventListener('click', handlePortalClick);
   host.addEventListener('change', handlePortalChange);
-  setTitle('Start your print order', 'Choose the printer you scanned, add your PDF and confirm the print details.');
+  setTitle('Print at this shop', 'Choose an available printer, send your PDF and keep your order ticket.');
+  if (previewMode) { renderCustomerPreview(); return; }
   try {
     await withTimeout(initializeSupabase(), 20000, 'The secure connection is taking too long. Check your internet connection and try again.');
   } catch (error) {
@@ -139,25 +144,106 @@ async function start() {
     await showTracking();
     return;
   }
-  if (printerToken) {
-    await loadPrinterPortal();
-    return;
-  }
   if (stationToken) {
-    setTitle('Printer QR required', 'This older shop-wide QR cannot identify which printer should receive your document.');
-    showError('This is an older shop QR. Please scan the customer QR label attached to the exact printer you want to use.', { retry: false });
+    await loadStationPortal();
     return;
   }
-  setTitle('Scan your printer QR', 'Each printer has its own customer QR. Scan the label on the printer you want to use.');
-  showError('This link does not include a printer identity. Scan the QR code attached to the printer.', { retry: false });
+  if (printerToken) {
+    await loadCurrentPortal();
+    return;
+  }
+  setTitle('Scan the shop QR', 'Use the permanent customer QR displayed at the shop desk.');
+  showError('This link does not include a shop-desk identity. Scan the customer QR displayed by the shop attendant.', { retry: false });
+}
+
+function renderCustomerPreview() {
+  setTitle('Preview the customer experience', 'Explore the order journey on this phone. Preview mode never uploads a file or creates a real order.');
+  const sample = [
+    { token: 'preview-queue-a', target: { printer_name: 'Epson EcoTank · Front counter', manufacturer: 'Epson', model: 'Sample L-series', branch_name: 'Etlas demo shop', town: 'Nairobi', supports_color: true, supports_duplex: false, supported_paper_sizes: ['A4','A5','Letter'], max_upload_mb: 20, customer_uploads_enabled: true, printer_status: 'online' } },
+    { token: 'preview-queue-b', target: { printer_name: 'HP LaserJet · Study desk', manufacturer: 'HP', model: 'Sample LaserJet', branch_name: 'Etlas demo shop', town: 'Nairobi', supports_color: false, supports_duplex: true, supported_paper_sizes: ['A4','Letter','Legal'], max_upload_mb: 20, customer_uploads_enabled: true, printer_status: 'online' } }
+  ];
+  stationPrinterTargets = sample;
+  renderStationPrinterChoice({ station_name: 'ETLAS DEMO SHOP' }, sample);
+}
+
+async function loadStationPortal() {
+  setTitle('Checking this shop desk', 'PrintKiosk is looking for printers currently connected to this shop laptop.');
+  host.innerHTML = '<div class="loading-card customer-loading"><span class="customer-spinner"></span><div><b>Finding available printers</b><small>Only physical printers connected to this shop desk and verified by staff can receive an order.</small></div></div>';
+  const savedPending = readPending();
+  if (savedPending?.job?.job_id && savedPending?.routeIdentity === routeIdentity) { renderRecoveryCard(savedPending); return; }
+  const savedUncertain = readUncertainCreation();
+  if (savedUncertain?.routeIdentity === routeIdentity) { renderUncertainCreationCard(savedUncertain); return; }
+  try {
+    const { data, error } = await withTimeout(
+      supabase.rpc('resolve_printkiosk_station', { p_station_token: stationToken }),
+      18000,
+      'The shop did not respond in time. Check your connection and try again.'
+    );
+    if (error) throw error;
+    const desk = normalizeResponse(data);
+    if (!desk?.station_id) throw new Error('This shop QR could not be recognised. Ask the attendant to check the customer QR at the counter.');
+    const tokens = Array.isArray(desk.printer_tokens) ? desk.printer_tokens.map(value => String(value || '').trim()).filter(Boolean) : [];
+    if (!tokens.length) {
+      setTitle('This shop is not ready for print orders yet', 'The shop QR is working, but no test-verified physical printer is currently available.');
+      host.innerHTML = `<section class="customer-card customer-error-state"><div class="customer-state-icon is-warning" aria-hidden="true">!</div><span class="eyebrow">SHOP TEMPORARILY UNAVAILABLE</span><h2>No available printer right now</h2><p class="customer-state-message">The shop laptop may be offline, its printer may be disconnected, or staff may still need to test a printer. Your file has not been uploaded and no order has been created.</p><div class="customer-alert customer-alert-info"><b>What to do</b><span>Please ask the attendant to reconnect the shop laptop or choose a physical printer that has passed its test print.</span></div><a class="customer-button customer-button-secondary" href="tel:+254712131275">Call Etlas Enterprise · 0712 131 275</a></section>`;
+      return;
+    }
+    const checks = await Promise.all(tokens.map(async token => {
+      try {
+        const result = await supabase.rpc('resolve_printkiosk_printer', { p_printer_token: token });
+        if (result.error) return { token, error: result.error };
+        const target = normalizeResponse(result.data);
+        if (!target || target.customer_uploads_enabled === false) return { token, unavailable: true };
+        return { token, target };
+      } catch (error) {
+        return { token, error };
+      }
+    }));
+    // A stale printer profile must not block another working printer at the same desk.
+    // Only usable targets are offered; a partial failure is reported to the shop console.
+    const failedChecks = checks.filter(item => item.error).length;
+    stationPrinterTargets = checks.filter(item => item.target).map(item => ({ token: item.token, target: item.target }));
+    if (!stationPrinterTargets.length) {
+      if (failedChecks) throw new Error('We could not confirm the shop printers just now. Your file has not been uploaded and no order has been created. Please ask the attendant to refresh the laptop connector and check printer status.');
+      throw new Error('The shop is connected, but no printer is currently accepting customer uploads. Ask the attendant to check the printer setup.');
+    }
+    if (failedChecks) console.warn(`PrintKiosk: ${failedChecks} printer route(s) could not be checked; continuing with the available verified printer(s).`);
+    if (stationPrinterTargets.length === 1) {
+      selectStationPrinter(stationPrinterTargets[0]);
+      return;
+    }
+    renderStationPrinterChoice(desk, stationPrinterTargets);
+  } catch (error) {
+    showError(error.message || 'This shop is not ready to receive customer orders.');
+  }
+}
+function selectStationPrinter(choice) {
+  activePrinterToken = choice.token;
+  if (previewMode) { activeTarget = choice.target; renderOrderForm(activeTarget); return; }
+  activeTarget = choice.target;
+  const pending = readPending();
+  if (pending && (pending.routeIdentity === routeIdentity || pending.printerToken === activePrinterToken)) {
+    renderRecoveryCard(pending);
+    return;
+  }
+  const uncertain = readUncertainCreation();
+  if (uncertain) {
+    renderUncertainCreationCard(uncertain);
+    return;
+  }
+  renderOrderForm(activeTarget);
+}
+function renderStationPrinterChoice(desk, candidates) {
+  setTitle('Choose your printer', 'This shop desk has more than one printer ready. Select where you want your document printed.');
+  host.innerHTML = `${previewMode ? '<div class="customer-preview-banner"><b>PREVIEW ONLY</b><span>Sample printers and sample shop data. No files are uploaded and no print jobs or payments can be created.</span></div>' : ''}<section class="customer-card customer-choice-card"><div class="customer-card-kicker">${esc(desk.station_name || 'SHOP DESK')} · ${previewMode ? 'SAMPLE PRINTERS' : 'LIVE PRINTERS'}</div><h2>Where would you like your document printed?</h2><p class="customer-choice-intro">Choose a printer that is ready now. The shop can change its equipment at any time, so this same QR code will keep working.</p><div class="customer-choice-list">${candidates.map((choice, index) => `<article class="customer-choice-item"><div class="customer-choice-icon" aria-hidden="true">▤</div><div class="customer-choice-copy"><b>${esc(choice.target.printer_name || `Printer ${index + 1}`)}</b><span>${esc([choice.target.branch_name, choice.target.town].filter(Boolean).join(' · ') || 'Available at this shop')}</span><small>${choice.target.supports_color ? 'Colour and black & white' : 'Black & white'} · ${choice.target.supports_duplex ? 'Two-sided available' : 'One-sided'}</small></div><button class="customer-button customer-choice-button" type="button" data-select-shop-printer="${index}">Choose this printer <span>→</span></button></article>`).join('')}</div><p class="customer-help-note">Need help? Etlas Enterprise · <a href="tel:+254712131275">0712 131 275</a></p></section>`;
 }
 
 async function loadPrinterPortal() {
-  setTitle('Connecting to your printer', 'Checking the shop and printer linked to the QR code you scanned.');
+  setTitle('Connecting to the shop', 'Checking the printer destination linked to this older QR code.');
   host.innerHTML = '<div class="loading-card customer-loading"><span class="customer-spinner"></span><div><b>Checking this printer</b><small>Connecting securely to the shop. This should only take a moment.</small></div></div>';
   try {
     const { data, error } = await withTimeout(
-      supabase.rpc('resolve_printkiosk_printer', { p_printer_token: printerToken }),
+      supabase.rpc('resolve_printkiosk_printer', { p_printer_token: activePrinterToken }),
       18000,
       'The shop did not respond in time. Check your connection and try again.'
     );
@@ -170,12 +256,12 @@ async function loadPrinterPortal() {
       return;
     }
     const pending = readPending();
-    if (pending && pending.printerToken === printerToken) {
+    if (pending && (pending.routeIdentity === routeIdentity || pending.printerToken === activePrinterToken)) {
       renderRecoveryCard(pending);
       return;
     }
     const uncertain = readUncertainCreation();
-    if (uncertain?.printerToken === printerToken) {
+    if (uncertain && (uncertain.routeIdentity === routeIdentity || uncertain.printerToken === activePrinterToken)) {
       renderUncertainCreationCard(uncertain);
       return;
     }
@@ -201,9 +287,9 @@ function renderOrderForm(target) {
     ? '<div class="customer-alert customer-alert-warning"><b>Printer status needs checking</b><span>The shop will confirm availability before accepting payment or printing. You can still send your document.</span></div>'
     : '';
 
-  setTitle('Start your print order', 'Complete the three short steps below. You do not need to create an account.');
-  host.innerHTML = `<section class="customer-card customer-order-card">
-    <div class="customer-printer-summary"><div class="customer-printer-icon" aria-hidden="true">▣</div><div><span class="eyebrow">YOU ARE SENDING TO</span><b>${esc(businessName)} · ${esc(printerName)}</b><small>${esc(shopName)}${target.town ? ` · ${esc(target.town)}` : ''}</small></div><span class="customer-secure-mark">Secure upload</span></div>
+  setTitle('Print at this shop', 'Complete three quick steps. No account or app installation is required.');
+  host.innerHTML = `${previewMode ? '<div class="customer-preview-banner"><b>PREVIEW ONLY · NO ORDER WILL BE CREATED</b><span>This screen is for reviewing the customer experience. Upload, payment and printer delivery are disabled in preview mode.</span></div>' : ''}<section class="customer-card customer-order-card">
+    <div class="customer-printer-summary"><div class="customer-printer-icon" aria-hidden="true">▤</div><div><span class="eyebrow">YOU ARE SENDING TO</span><b>${esc(businessName)} · ${esc(printerName)}</b><small>${esc(shopName)}${target.town ? ` · ${esc(target.town)}` : ''}</small></div><span class="customer-secure-mark">Secure upload</span></div><div class="customer-route-note">This shop QR stays the same when printers are added, replaced or moved. If one verified printer is available it is selected automatically; if several are ready, choose the one you prefer.</div>
     ${offlineNotice}
     <div class="customer-stepper" aria-label="Order progress"><span class="is-current" data-step-indicator="1"><b>1</b> Your details</span><i></i><span data-step-indicator="2"><b>2</b> Print options</span><i></i><span data-step-indicator="3"><b>3</b> Review</span></div>
     <form id="customer-order-form" novalidate data-max-upload="${maximum}">
@@ -213,7 +299,7 @@ function renderOrderForm(target) {
           <div class="field"><label for="customer-name">Your name</label><input id="customer-name" name="customer_name" maxlength="100" autocomplete="name" required placeholder="e.g. Charlie Wanjiku"></div>
           <div class="field"><label for="customer-phone">Phone number</label><input id="customer-phone" name="customer_phone" maxlength="20" autocomplete="tel" inputmode="tel" required placeholder="07XX XXX XXX"><small class="hint">Use a Kenyan mobile number so the shop can reach you.</small></div>
         </div>
-        <div class="field customer-file-field"><label for="customer-file">Choose your PDF document</label><input id="customer-file" name="document" type="file" accept="application/pdf,.pdf" required><small class="hint">PDF only · Up to ${maximum} MB. Your document is sent securely to this shop.</small><div class="customer-file-summary" id="customer-file-summary">No document selected yet.</div></div>
+        <div class="field customer-file-field"><label for="customer-file">Choose your PDF</label><input id="customer-file" name="document" type="file" accept="application/pdf,.pdf" required><small class="hint">PDF only · Up to ${maximum} MB. Your document is sent securely to this shop.</small><div class="customer-file-summary" id="customer-file-summary">No document selected yet.</div></div>
         <div class="customer-step-actions"><span class="customer-step-note">No account or app installation required.</span><button class="customer-button customer-button-next" type="button" data-step-next>Continue to print options <span>→</span></button></div>
       </section>
       <section class="customer-step" data-step="2" aria-labelledby="customer-step-two-title" hidden>
@@ -254,7 +340,7 @@ function renderOrderForm(target) {
       setActiveStep(form, Math.max(1, current - 1));
     }
   });
-  form.addEventListener('submit', event => submitOrder(event, target));
+  form.addEventListener('submit', event => { if (previewMode) { event.preventDefault(); showInlineError('Preview complete. No file was uploaded, no payment was requested and no job was created. Use the live shop QR after a physical printer has been connected and test-verified.'); return; } submitOrder(event, target); });
   document.querySelector('#customer-file').addEventListener('change', event => {
     const file = event.target.files?.[0];
     const summary = document.querySelector('#customer-file-summary');
@@ -345,7 +431,7 @@ async function sha256File(file) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 async function isValidPdf(file, maximumMb) {
-  if (!file) throw new Error('Choose your PDF document before continuing.');
+  if (!file) throw new Error('Choose your PDF before continuing.');
   if (file.size <= 0) throw new Error('The selected file is empty. Choose a valid PDF.');
   if (file.size > maximumMb * 1024 * 1024) throw new Error(`Your PDF is larger than this shop's ${maximumMb} MB upload limit.`);
   if (!file.name.toLowerCase().endsWith('.pdf')) throw new Error('Only PDF documents are accepted. Choose a file ending in .pdf.');
@@ -380,9 +466,9 @@ async function submitOrder(event, target) {
       p_color_mode: values.color_mode,
       p_sides: values.sides,
       p_paper_size: values.paper_size,
-      p_printer_token: printerToken
+      p_printer_token: activePrinterToken
     };
-    uncertain = { printerToken, startedAt: new Date().toISOString(), filename: file.name, fileSize: file.size };
+    uncertain = { printerToken: activePrinterToken, routeIdentity, startedAt: new Date().toISOString(), filename: file.name, fileSize: file.size };
     saveUncertainCreation(uncertain);
     progressTimer = window.setTimeout(() => {
       const box = document.querySelector('#order-error');
@@ -411,7 +497,7 @@ async function submitOrder(event, target) {
     let digest = '';
     try { digest = await sha256File(file); } catch (_) { /* File identity is best-effort; upload recovery still uses name and size. */ }
     const pending = {
-      printerToken, job: created, file: { name: file.name, size: file.size, lastModified: file.lastModified, sha256: digest },
+      printerToken: activePrinterToken, routeIdentity, job: created, file: { name: file.name, size: file.size, lastModified: file.lastModified, sha256: digest },
       values: { customer_name: args.p_customer_name, customer_phone: args.p_customer_phone,
         page_count: args.p_page_count, copies: args.p_copies, color_mode: args.p_color_mode,
         sides: args.p_sides, paper_size: args.p_paper_size },
@@ -425,7 +511,7 @@ async function submitOrder(event, target) {
     if (!responseReceived || !serverRejected) {
       // The request may have reached Postgres before the phone lost its network.
       // Persist a block to prevent repeat submissions until the shop checks.
-      if (!uncertain) uncertain = { printerToken, startedAt: new Date().toISOString(), filename: file.name, fileSize: file.size };
+      if (!uncertain) uncertain = { printerToken: activePrinterToken, routeIdentity, startedAt: new Date().toISOString(), filename: file.name, fileSize: file.size };
       saveUncertainCreation(uncertain);
       renderUncertainCreationCard(uncertain, error.message || 'The shop did not return a complete order confirmation. Ask the attendant to check before trying again.');
       return;
@@ -515,7 +601,7 @@ function renderRecoveryCard(pending, detail = '') {
 
 async function resumePendingUpload(button) {
   const pending = readPending();
-  if (!pending) return loadPrinterPortal();
+  if (!pending) return loadCurrentPortal();
   const file = document.querySelector('#retry-document')?.files?.[0];
   const errorBox = document.querySelector('#recovery-error');
   if (!file) {
@@ -554,7 +640,7 @@ function showTicket(job, values = {}, filename = '') {
       <div><small>Print mode</small><b>${esc(values.color_mode === 'color' ? 'Colour' : 'Black & white')} · ${esc(values.sides === 'duplex' ? 'Two-sided' : 'One-sided')}</b></div>
       <div><small>Paper size</small><b>${esc(values.paper_size || 'A4')}</b></div>
     </div>
-    <div class="customer-alert customer-alert-info"><b>What to expect</b><span>The shop will inspect the PDF, confirm the final amount and update this ticket. Wait for the shop to confirm that printing is complete before collecting.</span></div>
+    <div class="customer-alert customer-alert-info"><b>What to expect</b><span>The shop will review your PDF, confirm the final price and update this ticket. Wait for the shop to confirm that printing is complete before collecting.</span></div><p class="customer-help-note">Need help? Etlas Enterprise · <a href="tel:+254712131275">0712 131 275</a></p>
     <a class="customer-button customer-track-button" href="${esc(trackingUrl)}">Track my order <span>→</span></a>
     <div class="customer-ticket-actions"><button class="customer-button customer-button-secondary" type="button" data-copy-tracking="${esc(trackingUrl)}">Copy tracking link</button><button class="customer-button customer-button-secondary" type="button" data-print-ticket>Print ticket</button></div>
   </section>`;
@@ -629,14 +715,18 @@ async function showTracking() {
   await refreshTracking(false);
 }
 
+async function loadCurrentPortal() { if (stationToken) return loadStationPortal(); if (activePrinterToken) return loadPrinterPortal(); return start(); }
+
 async function handlePortalClick(event) {
+  const stationChoice = event.target.closest('[data-select-shop-printer]');
+  if (stationChoice) { const choice = stationPrinterTargets[Number(stationChoice.dataset.selectShopPrinter)]; if (choice) selectStationPrinter(choice); return; }
   const retry = event.target.closest('[data-retry-page]');
   if (retry) { await start(); return; }
   const clearUncertain = event.target.closest('[data-clear-uncertain]');
   if (clearUncertain) {
     if (!window.confirm('Have you shown the order details to the shop attendant, and have they confirmed that no order was created? Continuing without that check could create a duplicate charge or print job.')) return;
     clearUncertainCreation();
-    await loadPrinterPortal();
+    await loadCurrentPortal();
     return;
   }
   const resume = event.target.closest('[data-resume-upload]');
@@ -645,7 +735,7 @@ async function handlePortalClick(event) {
   if (discard) {
     if (!window.confirm('Remove this saved recovery information from this browser? The shop may still see the incomplete order and may need to cancel it.')) return;
     clearPending();
-    await loadPrinterPortal();
+    await loadCurrentPortal();
     return;
   }
   const refresh = event.target.closest('[data-track-refresh]');

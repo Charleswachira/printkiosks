@@ -1,7 +1,8 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r7fix1';
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r7fix1';
-import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r7fix1';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10-desk-qr';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10-desk-qr';
+import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10-desk-qr';
 
+const V = 'pk-20261218-r10-desk-qr';
 const $ = selector => document.querySelector(selector);
 const startButton = $('#start-pairing');
 const downloadButton = $('#download-kit');
@@ -111,65 +112,57 @@ async function buildOneFileInstaller(approval) {
   if (!pairing?.deviceId || !pairing?.agentSecret) {
     throw new Error('This browser no longer has the approved laptop setup in memory. Keep this page open while retrying.');
   }
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
-  let response;
+  const loadText = async (path, label) => {
+    const response = await fetch(`${path}?v=${V}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`${label} returned HTTP ${response.status}. Refresh the website and retry.`);
+    return (await response.text()).replace(/^\uFEFF/, '');
+  };
+  let psScript, installerScript, removerScript;
   try {
-    response = await fetch(`./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r7fix1`, {
-      cache: 'no-store',
-      signal: controller.signal
-    });
+    [psScript, installerScript, removerScript] = await Promise.all([
+      loadText('./agent/PrintKiosk-Agent.ps1', 'The laptop connector'),
+      loadText('./agent/Install-PrintKiosk-Connector.ps1', 'The background installer'),
+      loadText('./agent/Remove-PrintKiosk-Connector.ps1', 'The connector removal script')
+    ]);
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('The connector download timed out. Check the laptop internet connection and press Retry setup download.');
-    throw new Error('Could not reach the connector file. Check the internet connection and press Retry setup download.');
-  } finally {
-    window.clearTimeout(timeout);
+    throw new Error(error.message || 'Could not download the Windows connector package. Check the laptop internet connection.');
   }
-  if (!response.ok) throw new Error(`The connector file returned HTTP ${response.status}. Refresh the website and retry the setup download.`);
-
-  const psScript = (await response.text()).replace(/^\uFEFF/, '');
-  if (!psScript.includes('PrintKiosk') || psScript.length < 1000) {
-    throw new Error('The downloaded connector file looks incomplete. Refresh the website and retry.');
+  if (!psScript.includes('PrintKiosk') || psScript.length < 1000 || !installerScript.includes('Register-ScheduledTask') || !removerScript.includes('Unregister-ScheduledTask')) {
+    throw new Error('The Windows connector package is incomplete. Refresh the website and retry.');
   }
 
   const config = {
-    app: 'PrintKiosk',
-    appVersion: 'pk-20261218-r7fix1',
-    supabaseUrl: APP_CONFIG.supabaseUrl,
-    supabaseAnonKey: APP_CONFIG.supabaseKey,
-    deviceId: pairing.deviceId,
-    agentSecret: pairing.agentSecret,
+    app: 'PrintKiosk', appVersion: V,
+    supabaseUrl: APP_CONFIG.supabaseUrl, supabaseAnonKey: APP_CONFIG.supabaseKey,
+    deviceId: pairing.deviceId, agentSecret: pairing.agentSecret,
     shopName: approval.shop_name || 'PrintKiosk shop',
     businessName: approval.business_name || '',
     locationId: approval.location_id || null,
     organizationId: approval.organization_id || null
   };
-  const payload = toBase64Utf8(JSON.stringify({ config: JSON.stringify(config, null, 2), script: psScript }));
+  const payload = toBase64Utf8(JSON.stringify({
+    config: JSON.stringify(config, null, 2), script: psScript,
+    installer: installerScript, remover: removerScript
+  }));
   const chunks = payload.match(/.{1,3000}/g) || [];
   if (!chunks.length) throw new Error('The connector package could not be generated. Press Retry setup download.');
 
+  const unpackCommand = 'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$f=\'%~f0\';$l=Get-Content -LiteralPath $f;$i=[Array]::IndexOf($l,\':PK_PAYLOAD_BEGIN\');if($i -lt 0){throw \'Setup payload missing\'};$b=($l[($i+1)..($l.Length-1)] -join \'\').Trim();$j=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b));$o=ConvertFrom-Json $j;$d=Join-Path $env:LOCALAPPDATA \'PrintKiosk\';New-Item -ItemType Directory -Force -Path $d|Out-Null;[IO.File]::WriteAllText((Join-Path $d \'connection.json\'),[string]$o.config,[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText((Join-Path $d \'PrintKiosk-Agent.ps1\'),[string]$o.script,[Text.UTF8Encoding]::new($true));[IO.File]::WriteAllText((Join-Path $d \'Install-PrintKiosk-Connector.ps1\'),[string]$o.installer,[Text.UTF8Encoding]::new($true));[IO.File]::WriteAllText((Join-Path $d \'Remove-PrintKiosk-Connector.ps1\'),[string]$o.remover,[Text.UTF8Encoding]::new($true))"';
   const batch = [
-    '@echo off',
-    'setlocal',
-    'title PrintKiosk - One-click laptop setup',
-    'echo.',
+    '@echo off', 'setlocal', 'title PrintKiosk - Background connector setup', 'echo.',
     'echo  PRINTKIOSK - LAPTOP SETUP',
-    'echo  This file installs the connector for the approved shop.',
-    'echo.',
+    'echo  Installing the approved shop connector in the background.', 'echo.',
     'set "PK_HOME=%LOCALAPPDATA%\\PrintKiosk"',
     'if not exist "%PK_HOME%" mkdir "%PK_HOME%"',
-    'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$f=\'%~f0\';$l=Get-Content -LiteralPath $f;$i=[Array]::IndexOf($l,\':PK_PAYLOAD_BEGIN\');if($i -lt 0){throw \'Setup payload missing\'};$b=($l[($i+1)..($l.Length-1)] -join \'\').Trim();$j=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b));$o=ConvertFrom-Json $j;$d=Join-Path $env:LOCALAPPDATA \'PrintKiosk\';New-Item -ItemType Directory -Force -Path $d|Out-Null;[IO.File]::WriteAllText((Join-Path $d \'connection.json\'),[string]$o.config,[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText((Join-Path $d \'PrintKiosk-Agent.ps1\'),[string]$o.script,[Text.UTF8Encoding]::new($true))"',
+    unpackCommand,
     'if errorlevel 1 (echo. & echo Setup could not unpack its files. & pause & exit /b 1)',
-    'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PK_HOME%\\PrintKiosk-Agent.ps1"',
-    'if errorlevel 1 (echo. & echo The connector stopped with an error. & pause)',
-    'echo.',
-    'echo You can close this window after reviewing the connector status.',
-    'pause',
-    'exit /b 0',
-    ':PK_PAYLOAD_BEGIN',
-    ...chunks
+    'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PK_HOME%\\Install-PrintKiosk-Connector.ps1"',
+    'if errorlevel 1 (echo. & echo The background connector could not be installed. & pause & exit /b 1)',
+    'echo.', 'echo The connector is now running in the background.',
+    'echo It starts automatically whenever this Windows account signs in.',
+    'echo Diagnostics: %LOCALAPPDATA%\\PrintKiosk\\logs\\connector.log',
+    'echo You can close this window.', 'pause', 'exit /b 0', ':PK_PAYLOAD_BEGIN', ...chunks
   ].join('\r\n');
-
   installerBlob = new Blob([batch], { type: 'application/octet-stream' });
 }
 
@@ -195,7 +188,7 @@ function showApprovedInstructions(approval) {
   downloadButton.disabled = false;
   downloadButton.textContent = 'Prepare and download laptop setup';
   setStatus(`Approved for ${approval.business_name} · ${approval.shop_name}.`, 'success');
-  $('#pair-instructions').innerHTML = `<b>Approval saved — finish on this laptop</b><ol><li>PrintKiosk is preparing a one-file Windows setup.</li><li>When it downloads, open the browser Downloads list.</li><li>Double-click the file ending in <strong>.bat</strong>.</li><li>If Windows shows a security prompt, continue only because you initiated this setup and recognise the PrintKiosk file.</li><li>Allow PowerShell if Windows asks, then keep the connector window open while the shop is operating.</li></ol><p><strong>If the file does not download:</strong> press <strong>Retry setup download</strong>. Your phone approval is already saved; you do not need to scan another QR.</p><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; keep the connector window open on this laptop.</p>`;
+  $('#pair-instructions').innerHTML = `<b>Approval saved — finish on this laptop</b><ol><li>PrintKiosk is preparing a one-file Windows setup.</li><li>When it downloads, open the browser Downloads list.</li><li>Double-click the file ending in <strong>.bat</strong>.</li><li>If Windows shows a security prompt, continue only because you initiated this setup and recognise the PrintKiosk file.</li><li>Allow PowerShell if Windows asks. Setup installs the connector in the background for this Windows account; it starts automatically whenever this account signs in.</li></ol><p><strong>If the file does not download:</strong> press <strong>Retry setup download</strong>. Your phone approval is already saved; you do not need to scan another QR.</p><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; the connector runs in the background on this laptop.</p>`;
 }
 
 async function prepareAndDownload({ userInitiated = false } = {}) {
@@ -217,7 +210,7 @@ async function prepareAndDownload({ userInitiated = false } = {}) {
     downloadButton.disabled = false;
     downloadButton.textContent = 'Retry setup download';
     setStatus(`${error.message || 'The setup file could not be prepared.'} Phone approval is saved; press Retry setup download.`, 'error');
-    $('#pair-instructions').innerHTML = `<b>Your laptop is already approved</b><p>The setup file did not finish downloading. Press <strong>Retry setup download</strong> below. Do not restart pairing and do not scan a new QR.</p><ol><li>Check that the laptop is online.</li><li>Press Retry setup download.</li><li>After it downloads, open Downloads and double-click the .bat file.</li></ol><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; keep the connector window open on this laptop.</p>`;
+    $('#pair-instructions').innerHTML = `<b>Your laptop is already approved</b><p>The setup file did not finish downloading. Press <strong>Retry setup download</strong> below. Do not restart pairing and do not scan a new QR.</p><ol><li>Check that the laptop is online.</li><li>Press Retry setup download.</li><li>After it downloads, open Downloads and double-click the .bat file.</li></ol><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; the connector runs in the background on this laptop.</p>`;
   } finally {
     downloadBusy = false;
   }

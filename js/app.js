@@ -1,12 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r7fix1';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10-desk-qr';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261218-r7fix1';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r7fix1';
-import { showToast } from './components/toast.js?v=pk-20261218-r7fix1';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r7fix1';
-import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r7fix1';
+} from './auth/auth-service.js?v=pk-20261218-r10-desk-qr';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10-desk-qr';
+import { showToast } from './components/toast.js?v=pk-20261218-r10-desk-qr';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10-desk-qr';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10-desk-qr';
 
 const state = {
   user: null,
@@ -112,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r7fix1', location.href).href;
+  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10-desk-qr', location.href).href;
   const urlBytes = new TextEncoder().encode(scriptUrl);
   let binary = '';
   for (const byte of urlBytes) binary += String.fromCharCode(byte);
@@ -200,7 +200,7 @@ function friendlyAuthError(error) {
   if (/redirect_uri_mismatch|redirect uri mismatch/i.test(message)) return 'Google rejected the Supabase callback URL. Add the exact project callback URL to the Google OAuth client’s Authorized redirect URIs.';
   if (/origin_mismatch|origin mismatch/i.test(message)) return 'Google rejected this website origin. Add this PrintKiosk site origin to the Google OAuth client’s Authorized JavaScript origins.';
   if (/invalid_client|unauthorized_client/i.test(message)) return 'Google OAuth Client ID or Client Secret is invalid. Compare the values in Google Cloud and Supabase.';
-  if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(message)) return 'Supabase rejected the return URL. Add the exact Netlify URL to Auth → URL Configuration → Redirect URLs.';
+  if (/redirect.*(not allowed|allowlist|whitelist)|invalid redirect/i.test(message)) return 'Supabase rejected the return URL. Add the exact GitHub Pages URL (including /printkiosk/index.html) to Auth → URL Configuration → Redirect URLs.';
   if (/rate limit/i.test(message)) return 'Too many attempts. Wait a little before trying again.';
   if (/invalid api key/i.test(message)) return 'Supabase rejected the public API key. The app is using the active legacy anon key; verify that the project URL and key belong to the same project.';
   if (/failed to fetch|networkerror|load failed/i.test(message)) return 'The connection failed. Check your internet and confirm that the Supabase project is available.';
@@ -640,7 +640,7 @@ function renderDashboard() {
       ? routeButton('printers', 'Phone: scan the laptop QR', true)
       : next ? `<button class="button button-primary" type="button" data-route="${next.route}">${next.key==='printer'?'Check printer':next.key==='business'?'Create your business':`Continue: ${next.label}`} <span>→</span></button>`
       : routeButton('printers','Open devices & QR',true);
-  const recent=state.jobs.length?`<div class="table-wrap"><table><thead><tr><th>Document</th><th>Printer</th><th>Copies</th><th>Order value</th><th>Status</th></tr></thead><tbody>${state.jobs.slice(0,6).map(job=>`<tr><td>${esc(job.original_filename||'Untitled job')}</td><td>${esc(state.printers.find(printer=>printer.id===job.printer_id)?.printer_name||'Not assigned')}</td><td>${job.copies}</td><td>${kes(job.amount)}</td><td><span class="status-pill">${esc(job.status)}</span></td></tr>`).join('')}</tbody></table></div>`:emptyState('No print orders yet','Customer orders will appear here after they scan a printer QR and upload a PDF.');
+  const recent=state.jobs.length?`<div class="table-wrap"><table><thead><tr><th>Document</th><th>Printer</th><th>Copies</th><th>Order value</th><th>Status</th></tr></thead><tbody>${state.jobs.slice(0,6).map(job=>`<tr><td>${esc(job.original_filename||'Untitled job')}</td><td>${esc(state.printers.find(printer=>printer.id===job.printer_id)?.printer_name||'Not assigned')}</td><td>${job.copies}</td><td>${kes(job.amount)}</td><td><span class="status-pill">${esc(job.status)}</span></td></tr>`).join('')}</tbody></table></div>`:emptyState('No print orders yet','Customer orders will appear here after they scan the permanent shop-desk QR and upload a PDF.');
   host.innerHTML=heading('Your printing business','PRINTKIOSK CONTROL CENTRE',state.selectedOrg?`${esc(state.selectedOrg.name)} · ${esc(state.selectedOrg.role)}`:'Set up your business to begin operations',primaryAction)+workspaceNotice()+`<section class="metrics-grid v4-metrics">${cards}</section>`+panel('Your setup journey','PrintKiosk guides you through each connection. You do not need to understand stations, ports or technical IDs.',renderSetupChecklist())+`<section class="v4-home-actions"><button type="button" data-route="printers"><b>Connect devices</b><small>Pair the admin phone and shop laptop, then detect printers.</small><span>→</span></button><button type="button" data-route="jobs"><b>Manage print orders</b><small>Review customer files and job progress.</small><span>→</span></button><button type="button" data-route="performance"><b>Printer performance</b><small>Track estimated contribution, costs and paper stock.</small><span>→</span></button></section>`+panel('Latest print orders','See what customers have sent to your printers',recent);
 }
 
@@ -695,10 +695,26 @@ function renderLocations() {
 function renderStations(){return renderPrinters();}
 
 function getPublicPortalBaseUrl() {
+  const githubPagesBase = 'https://charleswachira.github.io/printkiosk';
   try {
     const saved = localStorage.getItem('printkiosk-public-portal-url');
-    if (saved) return new URL(saved).toString().replace(/\/$/, '');
+    if (saved) {
+      const parsed = new URL(saved);
+      // A prior Netlify deployment may still be saved on the admin phone/laptop.
+      // Do not create new customer labels that point to the retired host.
+      if (parsed.hostname === 'peppy-strudel-fc2431.netlify.app') {
+        localStorage.setItem('printkiosk-public-portal-url', githubPagesBase);
+        return githubPagesBase;
+      }
+      if (parsed.hostname === 'charleswachira.github.io') {
+        const current = `${parsed.origin}/printkiosk`;
+        if (parsed.pathname.replace(/\/$/, '') !== '/printkiosk') localStorage.setItem('printkiosk-public-portal-url', current);
+        return current;
+      }
+      return parsed.toString().replace(/\/$/, '');
+    }
   } catch { /* fall through to the current secure deployment origin */ }
+  if (location.hostname === 'charleswachira.github.io') return githubPagesBase;
   if (location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
     return new URL('./', location.href).toString().replace(/\/$/, '');
   }
@@ -725,19 +741,12 @@ function showQrCard({title,subtitle,url,kind='station'}) {
   const svg = makeQrSvg(url);
   document.querySelector('#printkiosk-qr-modal')?.remove();
   window.__PRINTKIOSK_QR_CARD__ = { title, subtitle, url, svg, kind };
+  const isDeskCustomer = kind === 'station-customer';
   const isPrinter = kind === 'printer' || kind === 'printer-pending';
   const printerReady = kind === 'printer';
-  const eyebrow = isPrinter ? (printerReady ? 'PERMANENT PRINTER CUSTOMER QR' : 'PRINTER CUSTOMER QR · SETUP PENDING') : kind === 'station' ? 'SHOP QR · LEGACY' : 'CUSTOMER ORDER TRACKING QR';
-  const instruction = isPrinter
-    ? (printerReady ? 'CUSTOMERS SCAN THIS LABEL TO SEND A PDF TO THIS PRINTER' : 'QR CREATED · DO NOT DISPLAY TO CUSTOMERS UNTIL TESTED')
-    : kind === 'station' ? 'LEGACY SHOP QR · REPLACE WITH A PRINTER-SPECIFIC LABEL'
-      : 'SCAN TO TRACK THIS PRINT ORDER';
-  const usage = isPrinter
-    ? (printerReady
-      ? 'Print this label and place it beside this physical printer. It stays with this printer. It is not used to approve or pair the shop laptop.'
-      : 'This is the permanent QR identity for this printer. Keep the label with staff until the shop laptop is connected, the correct physical printer is mapped and a test page has been checked. Reopen this card to print the same QR after setup.')
-    : kind === 'station' ? 'Do not print this legacy code for new customer orders. Create a separate customer QR for each physical printer.'
-      : 'Keep this order ticket private. Anyone with this link can see the public tracking status for this order.';
+  const eyebrow = isDeskCustomer ? 'PERMANENT SHOP-DESK CUSTOMER QR' : isPrinter ? 'LEGACY PRINTER ROUTE' : kind === 'station' ? 'SHOP QR · LEGACY' : 'CUSTOMER ORDER TRACKING QR';
+  const instruction = isDeskCustomer ? 'CUSTOMERS SCAN THIS LABEL TO SEND A PDF TO THIS SHOP' : isPrinter ? 'INTERNAL ROUTE · DO NOT PRINT AS THE CUSTOMER LABEL' : kind === 'station' ? 'LEGACY SHOP QR' : 'SCAN TO TRACK THIS PRINT ORDER';
+  const usage = isDeskCustomer ? 'This permanent QR belongs to the shop desk, not a particular printer. Customers see only physical printers currently connected to the paired laptop and verified by staff. You can replace, move or add printers without reprinting this label.' : isPrinter ? 'This token is retained internally so existing order-creation functions can route a selected printer. New customer labels are shop-desk QR codes.' : kind === 'station' ? 'Legacy shop QR retained for backwards compatibility.' : 'Keep this order ticket private. Anyone with this link can see the public tracking status for this order.';
   const host = document.createElement('div'); host.id='printkiosk-qr-modal'; host.className='qr-modal';
   host.innerHTML = `<div class="qr-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)} QR code"><button class="qr-close" type="button" data-qr-close aria-label="Close">×</button><div class="qr-print-card"><div class="qr-brand">PRINTKIOSK</div><span class="qr-card-eyebrow">${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(subtitle)}</p><div class="qr-symbol">${svg}</div><strong>${instruction}</strong><small>${esc(url)}</small><div class="qr-foot">${usage}</div></div><div class="qr-actions"><button class="button button-secondary" type="button" data-qr-download-svg>SVG</button><button class="button button-secondary" type="button" data-qr-download-png>PNG</button><button class="button button-secondary" type="button" data-qr-copy-link>Copy link</button><button class="button button-primary" type="button" data-qr-print>Print label</button></div></div>`;
   document.body.append(host);
@@ -768,61 +777,34 @@ async function downloadQrPng(card) {
   } finally { URL.revokeObjectURL(objectUrl); }
 }
 function createPrinterQrToken() {
-  if (!globalThis.crypto?.getRandomValues) throw new Error('Secure QR identity generation is unavailable. Open PrintKiosk over HTTPS and refresh.');
-  // UUID v4 gives a cryptographically random, URL-safe token compatible with
-  // existing Supabase text or UUID column definitions.
+  if (!globalThis.crypto?.getRandomValues) throw new Error('Secure printer routing token generation requires HTTPS.');
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
-async function ensurePrinterCustomerQrToken(printer) {
-  if (!printer?.id) throw new Error('The printer record could not be identified. Refresh and try again.');
-  if (typeof printer.qr_token === 'string' && printer.qr_token.trim().length >= 32) return printer.qr_token.trim();
-  const proposed = createPrinterQrToken();
-  // Compare-and-set: if another admin opened the same record concurrently, keep the
-  // first token saved by the database instead of overwriting their QR identity.
-  const { data: saved, error: saveError } = await supabase
-    .from('printers').update({ qr_token: proposed }).eq('id', printer.id)
-    .is('qr_token', null).select('id,qr_token').maybeSingle();
-  if (saveError) throw new Error(`Could not create this printer's customer QR identity: ${saveError.message}`);
-  let token = typeof saved?.qr_token === 'string' ? saved.qr_token.trim() : saved?.qr_token || null;
-  if (!token) {
-    const { data: current, error: readError } = await supabase
-      .from('printers').select('id,qr_token').eq('id', printer.id).single();
-    if (readError) throw new Error(`Could not verify the saved QR identity: ${readError.message}`);
-    token = typeof current?.qr_token === 'string' ? current.qr_token.trim() : null;
-  }
-  if (typeof token !== 'string' || token.length < 32) {
-    throw new Error('The QR identity was not saved. Check printer update permissions and confirm the qr_token column exists.');
-  }
-  const local = state.printers.find(item => item.id === printer.id);
-  if (local) local.qr_token = token;
-  printer.qr_token = token;
-  return token;
-}
-async function openPrinterQr(printer) {
+async function openStationCustomerQr(stationId) {
   try {
-    const connection = printerConnectionState(printer);
-    if (connection.isVirtual || printer.capabilities?.is_virtual || printer.capabilities?.queue_kind === 'virtual') {
-      throw new Error('A customer QR cannot be issued for a virtual printer queue. Choose a physical printer.');
-    }
-    const token = await ensurePrinterCustomerQrToken(printer);
-    const url = publicPageUrl('customer.html','printer',token);
-    const station = state.stations.find(item => item.id === printer.station_id);
-    const branch = state.locations.find(item => item.id === station?.location_id);
-    const ready = Boolean(connection.ready && connection.agentDetected && connection.testVerified);
+    const station = state.stations.find(item => item.id === stationId);
+    if (!station) throw new Error('This shop desk could not be found. Refresh Devices & QR and try again.');
+    const liveAgent = state.agents.find(agent => agent.station_id === stationId && agentIsOnline(agent));
+    if (!liveAgent) throw new Error('The customer QR is unlocked after this shop laptop completes its first successful connector heartbeat. Finish the laptop setup, then refresh Devices & QR.');
+    const token = String(station.customer_qr_token || '').trim();
+    if (token.length < 32) throw new Error('The shop-desk QR migration has not been applied yet. Apply 202612180001_shop_desk_customer_qr.sql to your existing Supabase project, then refresh. No existing shop or printer data needs to be deleted.');
+    const branch = state.locations.find(item => item.id === station.location_id);
+    const url = publicPageUrl('customer.html', 'station', token);
     showQrCard({
-      title: printer.printer_name,
-      subtitle: `${state.selectedOrg?.name || 'PrintKiosk'} · ${branch?.name || 'Shop'} · ${printer.manufacturer || 'Printer'} ${printer.model || ''}`,
+      title: `${branch?.name || 'Shop'} · Customer uploads`,
+      subtitle: `${state.selectedOrg?.name || 'Etlas Enterprise'} · ${station.name || 'Shop desk'}`,
       url,
-      kind: ready ? 'printer' : 'printer-pending'
+      kind: 'station-customer'
     });
-  } catch(error) { showToast(error?.message || 'Could not prepare the customer QR code.','error'); }
+  } catch (error) {
+    showToast(error?.message || 'Could not prepare the shop customer QR.', 'error');
+  }
 }
+
 function openJobQr(job) {
   if (!job.public_tracking_token) return showToast('This job has no customer tracking QR. Older staff-created jobs do not have public tracking tokens.','error');
   try {
@@ -869,6 +851,11 @@ function printerConnectionState(printer) {
   const detected=getAgentPrinters(agent).find(x=>x.name===localName);
   if (detected?.isVirtual || detected?.queueKind === 'virtual') return {ready:false,agentDetected:false,testVerified:false,isVirtual:true,label:'Virtual queue · not a physical printer',detail:'Choose a real Epson, Canon, HP or other physical printer queue instead.'};
   if (!detected) return {ready:false,agentDetected:false,testVerified:false,label:'Not detected',detail:`Windows no longer reports “${localName}”`};
+  const savedPort=String(printer.capabilities?.detected_port||'').trim();
+  if (savedPort && detected.portName && savedPort !== detected.portName) return {ready:false,agentDetected:true,testVerified:false,label:'Printer connection changed',detail:`Windows now reports port ${detected.portName}; this record was linked to ${savedPort}. Update the mapping and run a new physical test page.`};
+  const savedPnp=String(printer.capabilities?.detected_pnp_instance_id||'').trim();
+  const livePnp=String(detected.pnpDeviceInstanceId||'').trim();
+  if (savedPnp && livePnp && savedPnp !== livePnp) return {ready:false,agentDetected:true,testVerified:false,label:'Physical device changed',detail:'Windows reports a different printer hardware identity. Re-link it and confirm a new physical test page.'};
   if (detected.workOffline || /offline|error/i.test(String(detected.status||''))) return {ready:false,agentDetected:false,testVerified:false,label:'Windows reports a problem',detail:`${detected.portName || 'Printer port'} · ${detected.status || 'check queue'}`};
   const testVerified=Boolean(printer.capabilities?.physical_test_verified_at && printer.capabilities?.physical_test_verified_name===localName);
   return {ready:testVerified,agentDetected:true,testVerified,label:testVerified?'Physical test verified':'Test page required',detail:`${agent.host_name} · ${detected.driverName || detected.name} · ${detected.portName || 'port unknown'}${testVerified?` · verified ${formatDate(printer.capabilities.physical_test_verified_at)}`:' · print and confirm a test page'}`};
@@ -912,7 +899,13 @@ async function addDetectedPrinter(button){
   const detected=state.agents.find(a=>a.device_id===agentId);
   const detectedDevice=getAgentPrinters(detected).find(item=>item.name===name)||{};
   const reportedSizes=Array.isArray(detectedDevice.supportedPaperSizes)?detectedDevice.supportedPaperSizes.filter(Boolean):[];
-  const capabilities={...(existing?.capabilities||{}),agent_device_id:agentId,local_printer_name:name,detected_driver:driver,detected_driver_version:detectedDevice.driverVersion||null,detected_port:port,detected_port_monitor:detectedDevice.portMonitorName||null,detected_port_description:detectedDevice.portDescription||null,detected_printer_host_address:detectedDevice.printerHostAddress||null,detected_queue_kind:detectedDevice.queueKind||'physical',is_virtual:Boolean(detectedDevice.isVirtual),connection_test_required:true,driver_reported_color:typeof detectedDevice.supportsColor==='boolean'?detectedDevice.supportsColor:null,driver_reported_duplex:typeof detectedDevice.supportsDuplex==='boolean'?detectedDevice.supportsDuplex:null,paper_condition:detectedDevice.paperCondition||'not_reported',consumable_condition:detectedDevice.consumableCondition||'not_reported',last_detected_at:new Date().toISOString()};
+  const capabilities={...(existing?.capabilities||{}),agent_device_id:agentId,local_printer_name:name,detected_driver:driver,detected_driver_version:detectedDevice.driverVersion||null,detected_port:port,detected_port_monitor:detectedDevice.portMonitorName||null,detected_port_description:detectedDevice.portDescription||null,detected_printer_host_address:detectedDevice.printerHostAddress||null,detected_pnp_instance_id:detectedDevice.pnpDeviceInstanceId||null,detected_pnp_manufacturer:detectedDevice.pnpDeviceManufacturer||null,detected_queue_kind:detectedDevice.queueKind||'physical',is_virtual:Boolean(detectedDevice.isVirtual),connection_test_required:true,driver_reported_color:typeof detectedDevice.supportsColor==='boolean'?detectedDevice.supportsColor:null,driver_reported_duplex:typeof detectedDevice.supportsDuplex==='boolean'?detectedDevice.supportsDuplex:null,paper_condition:detectedDevice.paperCondition||'not_reported',consumable_condition:detectedDevice.consumableCondition||'not_reported',last_detected_at:new Date().toISOString()};
+  const samePhysicalMapping = Boolean(existing && existing.capabilities?.agent_device_id === agentId && existing.capabilities?.local_printer_name === name && String(existing.capabilities?.detected_port||'') === String(port||'') && String(existing.capabilities?.detected_pnp_instance_id||'') === String(detectedDevice.pnpDeviceInstanceId||'') && String(existing.capabilities?.detected_driver_version||'') === String(detectedDevice.driverVersion||''));
+  if (!samePhysicalMapping) {
+    delete capabilities.physical_test_verified_at;
+    delete capabilities.physical_test_verified_by;
+    delete capabilities.physical_test_verified_name;
+  }
   button.disabled=true;button.textContent=existing?'Linking…':'Adding…';
   try{
     let error;
@@ -927,7 +920,7 @@ async function addDetectedPrinter(button){
     }
     if(error)throw error;
     await loadWorkspaceData(state.selectedOrg.id);renderCurrentRoute();
-    showToast(existing?'Connected the detected computer printer to your existing PrintKiosk record. Its QR code stays the same.':'Printer added. Open Settings to confirm colour, two-sided printing and paper sizes, then view its customer QR.','success');
+    showToast(existing?'Windows queue linked to the existing printer record. Send a test page and confirm the physical output.':'Printer profile registered. It is not active yet: link a real Windows queue and confirm a physical test page. The customer QR belongs to the shop desk, not this printer.','success');
   }catch(error){button.disabled=false;button.textContent=existing?'Link existing printer':'Add printer';showToast(error?.message||'Could not add or connect this printer.','error');}
 }
 function openAddPrinterForShop(shopId){
@@ -938,7 +931,7 @@ function openAddPrinterForShop(shopId){
   const modal=document.createElement('div');
   modal.id='resource-editor';
   modal.className='modal-backdrop';
-  modal.innerHTML=`<section class="editor-modal pk-add-printer-modal" role="dialog" aria-modal="true" aria-labelledby="add-printer-title"><header><div><span class="eyebrow">PRINTER MANAGEMENT · ${esc(shop.name)}</span><h2 id="add-printer-title">Add a printer</h2><p>Create a printer record now. It will show as awaiting connection until the laptop detects and tests it.</p></div><button type="button" class="icon-button" data-editor-close aria-label="Close editor">×</button></header><form class="operation-form" data-form="add-printer-manual" data-location-id="${esc(shopId)}"><div class="editor-fields"><label class="field-label">Printer display name<input name="printer_name" maxlength="100" required placeholder="e.g. Epson EcoTank L3250"></label><label class="field-label">Manufacturer<input name="manufacturer" maxlength="80" placeholder="Epson"></label><label class="field-label">Model<input name="model" maxlength="100" placeholder="L3250"></label><label class="field-label">How is it connected?<select name="connection_type"><option value="usb">USB cable</option><option value="wifi">Wi-Fi</option><option value="network">Ethernet / network</option><option value="bluetooth">Bluetooth</option><option value="other">Other / shared</option></select></label><label class="field-label">Printer type<select name="printer_type"><option value="office">Office / document printer</option><option value="photo">Photo printer</option><option value="receipt_thermal">Receipt / thermal printer</option><option value="label_barcode">Label / barcode printer</option><option value="wide_format">Wide format / plotter</option><option value="other">Other printer</option></select></label><label class="field-label">Supported paper sizes<input name="supported_paper_sizes" maxlength="300" value="A4, A5, A6, Letter, Legal" placeholder="A4, A5, Letter"><small>Enter sizes supported by this printer, separated by commas. You can adjust these in Printer settings.</small></label><label class="check-field"><input type="checkbox" name="supports_color"> Supports colour printing</label><label class="check-field"><input type="checkbox" name="supports_duplex"> Supports automatic two-sided printing</label><label class="check-field"><input type="checkbox" name="is_default"> Make this the default printer for the shop</label></div><footer><button type="button" class="button button-secondary" data-editor-close>Cancel</button><button type="submit" class="button button-primary">Add printer</button></footer></form></section>`;
+  modal.innerHTML=`<section class="editor-modal pk-add-printer-modal" role="dialog" aria-modal="true" aria-labelledby="add-printer-title"><header><div><span class="eyebrow">PRINTER MANAGEMENT · ${esc(shop.name)}</span><h2 id="add-printer-title">Register a printer profile</h2><p>Add the printer to your shop records before the hardware is available, or while you are preparing the shop. This does not install a driver or connect a printer. When the hardware is available, link the exact Windows queue and confirm a physical test page before accepting customer orders.</p></div><button type="button" class="icon-button" data-editor-close aria-label="Close editor">×</button></header><form class="operation-form" data-form="add-printer-manual" data-location-id="${esc(shopId)}"><div class="editor-fields"><label class="field-label">Printer display name<input name="printer_name" maxlength="100" required placeholder="e.g. Epson EcoTank L3250"></label><label class="field-label">Manufacturer<input name="manufacturer" maxlength="80" placeholder="Epson"></label><label class="field-label">Model<input name="model" maxlength="100" placeholder="L3250"></label><label class="field-label">How is it connected?<select name="connection_type"><option value="usb">USB cable</option><option value="wifi">Wi-Fi</option><option value="network">Ethernet / network</option><option value="bluetooth">Bluetooth</option><option value="other">Other / shared</option></select></label><label class="field-label">Printer type<select name="printer_type"><option value="office">Office / document printer</option><option value="photo">Photo printer</option><option value="receipt_thermal">Receipt / thermal printer</option><option value="label_barcode">Label / barcode printer</option><option value="wide_format">Wide format / plotter</option><option value="other">Other printer</option></select></label><label class="field-label">Supported paper sizes<input name="supported_paper_sizes" maxlength="300" value="A4, A5, A6, Letter, Legal" placeholder="A4, A5, Letter"><small>Enter sizes supported by this printer, separated by commas. You can adjust these in Printer settings.</small></label><label class="check-field"><input type="checkbox" name="supports_color"> Supports colour printing</label><label class="check-field"><input type="checkbox" name="supports_duplex"> Supports automatic two-sided printing</label><label class="check-field"><input type="checkbox" name="is_default"> Make this the default printer for the shop</label></div><footer><button type="button" class="button button-secondary" data-editor-close>Cancel</button><button type="submit" class="button button-primary">Add printer</button></footer></form></section>`;
   document.body.append(modal);
   modal.querySelector('input[name="printer_name"]')?.focus();
 }
@@ -978,7 +971,7 @@ function detectedPrinterMatches(printer, device) {
 function renderPrinters(){
   const portalBase=getPublicPortalBaseUrl();
   const adminPhone=isAdminPhoneDevice();
-  const portalForm=`<form class="inline-portal-form" data-form="portal-url"><div><b>Customer upload website</b><small>Customer QR labels open this public HTTPS address.</small></div><input name="portal_url" type="url" inputmode="url" placeholder="https://your-printkiosk-site.netlify.app" value="${esc(portalBase)}" required><button type="submit" class="button button-secondary">Save address</button></form>`;
+  const portalForm=`<div class="pk-customer-portal-tools"><form class="inline-portal-form" data-form="portal-url"><div><b>Customer upload website</b><small>The permanent customer QR belongs to a shop desk, not an individual printer.</small></div><input name="portal_url" type="url" inputmode="url" placeholder="https://charleswachira.github.io/printkiosk/" value="${esc(portalBase)}" required><button type="submit" class="button button-secondary">Save address</button></form><button type="button" class="button button-secondary" data-customer-preview>Preview customer page ↗</button></div>`;
   const roleGuide=adminPhone
     ? `<section class="pk-role-banner pk-role-phone"><div class="pk-role-icon">ADMIN<br>PHONE</div><div><span class="eyebrow">DEVICE ROLE · ADMIN PHONE / SCANNER</span><h2>Use this phone to approve shop laptops and manage your business.</h2><p>Open the Camera app and scan the <strong>temporary staff-pairing QR</strong> displayed on the shop laptop. Check the computer name, choose the correct business and shop, then approve it. This phone does not create the pairing code. Customers never use this QR.</p><div class="pk-role-steps"><span>1 · Laptop displays temporary QR</span><span>2 · Admin phone scans</span><span>3 · Admin approves laptop</span></div><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="laptop">Use shop-laptop mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`
     : `<section class="pk-role-banner pk-role-laptop"><div class="pk-role-icon">SHOP<br>LAPTOP</div><div><span class="eyebrow">DEVICE ROLE · SHOP LAPTOP / QR DISPLAY</span><h2>Use this computer to display the one-time staff-pairing QR and run the printer connector.</h2><p>Choose the correct shop and press <strong>Create pairing QR on this laptop</strong>. Your admin phone scans and approves this computer. After pairing, this laptop detects the real printers and sends accepted print jobs to them. It does not approve itself.</p><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="phone">Use admin-phone mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`;
@@ -993,36 +986,43 @@ function renderPrinters(){
       const statusLabel=online?'Online and reporting':setupFailed?'Setup attempted · connector reported an error':hasHeartbeat?'Paired · currently offline':'Approved · awaiting first successful check-in';
       const networkSummary=Array.isArray(facts.physical_network_adapters)&&facts.physical_network_adapters.length?facts.physical_network_adapters.map(item=>[item.name,item.status,item.link_speed].filter(Boolean).join(' · ')).join(' | '):'No active physical adapter reported';
       const deviceRows=[['Computer',[facts.computer_manufacturer,facts.computer_model].filter(Boolean).join(' ')||agent.host_name||'Shop laptop'],['Operating system',[facts.operating_system,facts.os_version,facts.os_build?`Build ${facts.os_build}`:''].filter(Boolean).join(' · ')||agent.platform||'Not yet reported'],['Processor',facts.processor||'Not yet reported'],['Memory',facts.total_memory_gb?`${facts.free_memory_gb??'—'} GB free of ${facts.total_memory_gb} GB`:'Not yet reported'],['System drive',facts.system_drive_total_gb?`${facts.system_drive_free_gb||'—'} GB free of ${facts.system_drive_total_gb} GB`:'Not yet reported'],['Architecture',facts.architecture||'Not yet reported'],['PowerShell',facts.powershell_version?`${facts.powershell_version} · ${facts.powershell_edition||'edition unknown'}`:'Not yet reported'],['Print Spooler',facts.print_spooler_status||'Not yet reported'],['Network adapters',networkSummary],['Printer queues',`${facts.windows_printer_queue_count??detected.length} total · ${facts.physical_printer_queue_count??'—'} physical candidates`]];
+      const drivers=Array.isArray(facts.installed_printer_drivers)?facts.installed_printer_drivers:[];
+      const pnpDevices=Array.isArray(facts.printer_pnp_devices)?facts.printer_pnp_devices:[];
+      const usbDevices=Array.isArray(facts.related_usb_printer_devices)?facts.related_usb_printer_devices:[];
+      const networkFacts=Array.isArray(facts.network_ip_configuration)?facts.network_ip_configuration:[];
+      const printWarnings=Array.isArray(facts.recent_print_service_warnings)?facts.recent_print_service_warnings:[];
+      const diagnosticGroup=(title,items,render,empty='No details reported yet.')=>`<section class="pk-diagnostic-group"><b>${title}</b>${items.length?items.map(render).join(''):`<small class="pk-diagnostics-empty">${empty}</small>`}</section>`;
+      const diagnosticsHtml=`<details class="pk-diagnostics-details"><summary>Full Windows diagnostics · ${drivers.length} drivers · ${pnpDevices.length} printer devices · ${usbDevices.length} USB references</summary><div class="pk-diagnostics-content">${diagnosticGroup('Installed printer drivers',drivers.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Driver')}</span><strong>${esc([item.manufacturer,item.version&&`v${item.version}`].filter(Boolean).join(' · ')||'Version not reported')}</strong></div>`)}${diagnosticGroup('Printer devices (Device Manager)',pnpDevices.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Printer device')}</span><strong>${esc([item.manufacturer,item.status,item.present===false?'Not present':'Present'].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Related USB devices',usbDevices.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'USB device')}</span><strong>${esc([item.manufacturer,item.class,item.status].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Network address details',networkFacts.slice(0,8),item=>`<div class="pk-diagnostic-line"><span>${esc(item.adapter||'Network adapter')} · ${esc((item.ipv4_addresses||[]).join(', ')||'No IPv4 reported')}</span><strong>${esc((item.default_gateways||[]).join(', ')||'No gateway')}</strong></div>`)}${diagnosticGroup('Recent PrintService warnings',printWarnings.slice(0,8),item=>`<div class="pk-diagnostic-line"><span>Event ${esc(item.id)} · ${esc(item.level)}</span><strong>${esc(item.time_utc?formatDate(item.time_utc):item.provider||'Time not reported')}</strong></div>`,'No warnings reported, or the Windows operational log is unavailable.')}</div></details>`;
       const detectedHtml=online&&detected.length?detected.map(device=>{
         const existing=printers.find(printer=>printer.capabilities?.local_printer_name===device.name&&(!printer.capabilities?.agent_device_id||printer.capabilities.agent_device_id===agent.device_id));
+        const existingPortMatches=!existing || !existing.capabilities?.detected_port || !device.portName || existing.capabilities.detected_port===device.portName;
+        const existingPnpMatches=!existing || !existing.capabilities?.detected_pnp_instance_id || !device.pnpDeviceInstanceId || existing.capabilities.detected_pnp_instance_id===device.pnpDeviceInstanceId;
+        const remapRequired=Boolean(existing && (!existingPortMatches || !existingPnpMatches));
         const matches=printers.filter(printer=>!printer.capabilities?.local_printer_name&&detectedPrinterMatches(printer,device));
         const isVirtual=Boolean(device.isVirtual || device.queueKind==='virtual');
         const attrs=`data-add-detected-printer data-agent-id="${esc(agent.device_id)}" data-station-id="${esc(agent.station_id)}" data-name="${esc(device.name)}" data-driver="${esc(device.driverName||'')}" data-port="${esc(device.portName||'')}"`;
-        const action=isVirtual?'<span class="pk-tag pk-tag-warn">Virtual queue · blocked</span>':existing?'<span class="pk-tag pk-tag-good">Already linked</span>':matches.length===1?`<button class="button button-primary button-small" type="button" ${attrs} data-match-printer-id="${esc(matches[0].id)}">Link existing record</button>`:`<button class="button button-primary button-small" type="button" ${attrs}>Add this printer</button>`;
+        const action=isVirtual?'<span class="pk-tag pk-tag-warn">Virtual queue · blocked</span>':remapRequired?`<button class="button button-primary button-small" type="button" ${attrs} data-match-printer-id="${esc(existing.id)}">Update mapping · retest</button>`:existing?'<span class="pk-tag pk-tag-good">Already linked</span>':matches.length===1?`<button class="button button-primary button-small" type="button" ${attrs} data-match-printer-id="${esc(matches[0].id)}">Link existing record</button>`:`<button class="button button-primary button-small" type="button" ${attrs}>Register this detected printer</button>`;
         const alerts=[device.paperCondition==='low'?'Paper low':device.paperCondition==='out'?'Paper empty':'',device.consumableCondition==='low'?'Ink / toner low':device.consumableCondition==='out'?'Ink / toner empty':''].filter(Boolean);
         return `<div class="pk-detected-row"><span class="pk-device-icon">${iconHTML('i-printer')}</span><div class="pk-row-copy"><b>${esc(device.name)}</b><small>${esc([device.driverName,device.portName,device.status].filter(Boolean).join(' · ')||'Detected by operating system')}</small>${alerts.length?`<em>${esc(alerts.join(' · '))} · driver report</em>`:''}</div>${action}</div>`;
       }).join(''):'<div class="pk-empty-inline">'+(online?'No printer queues are installed on this laptop yet. Connect the Epson by USB or shop Wi-Fi, install its driver if Windows asks, then press Refresh in the laptop connector window.':'No successful live report has arrived yet. Keep the laptop connector open and check its connection message. Printer detection will appear here after the first accepted heartbeat.')+'</div>';
-      return `<article class="pk-computer-card"><div class="pk-computer-head"><span class="pk-device-icon pk-laptop-icon">${iconHTML('i-monitor')}</span><div class="pk-computer-title"><b>${esc(agent.host_name||'Shop laptop')}</b><small>${esc(agent.platform||'Computer')} · ${hasHeartbeat?`Connector ${esc(agent.agent_version||'version unknown')}`:'Connector version pending first check-in'}</small></div><span class="pk-state ${online?'is-online':setupFailed?'is-error':hasHeartbeat?'is-offline':'is-waiting'}"><i></i>${online?'ONLINE':setupFailed?'SETUP ERROR':hasHeartbeat?'OFFLINE':'SETUP PENDING'}</span></div><div class="pk-status-explain"><b>${statusLabel}</b><span>${online?'The laptop is checking in. Printer discovery is live.':setupFailed?`The connector ran but stopped with an error: ${esc(agent.last_error||'No error details were reported.')}. Fix the displayed issue and run the setup file again from Downloads; you do not need another phone approval.`:hasHeartbeat?`Last check-in: ${safeLastSeen(agent.last_seen_at)}. Open the connector on the laptop to reconnect.`:'The phone approval is saved, but PrintKiosk has not received a successful heartbeat from this laptop. The connector may be running while its connection is being rejected. Check the connector window for the detailed Supabase response, then use Repair / start connector if needed.'}</span></div><div class="pk-facts-grid">${deviceRows.map(([label,value])=>`<div><small>${label}</small><b>${esc(value)}</b></div>`).join('')}</div><div class="pk-section-line"><b>Printers found on this laptop</b><span>${online?detected.length:'—'} found</span></div><div class="pk-detected-list">${detectedHtml}</div><div class="pk-card-actions">${!online&&!adminPhone?`<button class="button button-secondary" type="button" data-agent-repair="${esc(agent.device_id)}">Repair / start connector on this laptop</button>`:''}<button class="button-danger" type="button" data-agent-revoke="${esc(agent.device_id)}">Remove laptop</button></div></article>`;
+      return `<article class="pk-computer-card"><div class="pk-computer-head"><span class="pk-device-icon pk-laptop-icon">${iconHTML('i-monitor')}</span><div class="pk-computer-title"><b>${esc(agent.host_name||'Shop laptop')}</b><small>${esc(agent.platform||'Computer')} · ${hasHeartbeat?`Connector ${esc(agent.agent_version||'version unknown')}`:'Connector version pending first check-in'}</small></div><span class="pk-state ${online?'is-online':setupFailed?'is-error':hasHeartbeat?'is-offline':'is-waiting'}"><i></i>${online?'ONLINE':setupFailed?'SETUP ERROR':hasHeartbeat?'OFFLINE':'SETUP PENDING'}</span></div><div class="pk-status-explain"><b>${statusLabel}</b><span>${online?'The laptop is checking in. Printer discovery is live.':setupFailed?`The connector ran but stopped with an error: ${esc(agent.last_error||'No error details were reported.')}. Fix the displayed issue and run the setup file again from Downloads; you do not need another phone approval.`:hasHeartbeat?`Last check-in: ${safeLastSeen(agent.last_seen_at)}. Open the connector on the laptop to reconnect.`:'The phone approval is saved, but PrintKiosk has not received a successful heartbeat from this laptop. The connector may be running while its connection is being rejected. Check the connector window for the detailed Supabase response, then use Repair / start connector if needed.'}</span></div><div class="pk-facts-grid">${deviceRows.map(([label,value])=>`<div><small>${label}</small><b>${esc(value)}</b></div>`).join('')}</div><div class="pk-section-line"><b>Printers found on this laptop</b><span>${online?detected.length:'—'} found</span></div><div class="pk-detected-list">${detectedHtml}</div>${diagnosticsHtml}<div class="pk-card-actions">${online?`<button class="button button-primary" type="button" data-station-customer-qr="${esc(agent.station_id)}">Create / show customer QR for this desk</button>`:`<button class="button button-secondary" type="button" disabled title="The laptop must report its first successful heartbeat before the customer QR is released.">Customer QR unlocks when laptop is online</button>`}${!online&&!adminPhone?`<button class="button button-secondary" type="button" data-agent-repair="${esc(agent.device_id)}">Repair / start connector on this laptop</button>`:''}<button class="button-danger" type="button" data-agent-revoke="${esc(agent.device_id)}">Remove laptop</button></div><p class="pk-caution">This QR stays with the shop desk. Customers can choose any currently connected, test-verified physical printer; changing printer hardware does not change the QR.</p></article>`;
     }).join('');
     const noComputers=agents.length?'':`<div class="pk-first-connect"><div class="pk-first-connect-icon">01</div><div><span class="eyebrow">FIRST CONNECTION</span><h3>No laptop is paired with this shop yet.</h3><p>${adminPhone?'You are on the admin phone. Do not create a QR here. Open the same PrintKiosk website on the shop laptop; the laptop will create the pairing QR for you to scan.':'You are on a computer browser. Use the action below to create the pairing QR on this laptop. Your admin phone scans it using its camera.'}</p></div></div>`;
     const printerCards=printers.length?printers.map(printer=>{
       const connection=printerConnectionState(printer),driver=printer.capabilities?.detected_driver||printer.model||printer.manufacturer||'Operating-system driver';
       const sameModel=printers.some(other=>other.id!==printer.id&&other.model&&String(other.model).toLowerCase()===String(printer.model||'').toLowerCase()&&String(other.manufacturer||'').toLowerCase()===String(printer.manufacturer||'').toLowerCase());
-      const qrAction = connection.isVirtual
-        ? `<button type="button" class="button button-secondary" disabled title="Virtual queues cannot receive physical customer print jobs.">No customer QR · virtual queue</button>`
-        : `<button type="button" class="button button-secondary" data-printer-qr="${esc(printer.id)}">${connection.ready?'Print customer QR label':'Create customer QR'}</button>`;
-      const qrCaution = !connection.ready && !connection.isVirtual
-        ? '<p class="pk-caution">You can create this printer’s permanent QR now. Keep it with staff until the shop laptop is online, this exact Windows printer is linked and a test page has been physically checked.</p>'
-        : '';
-      return `<article class="pk-printer-card"><div class="pk-printer-head"><span class="pk-device-icon">${iconHTML('i-printer')}</span><div class="pk-row-copy"><b>${esc(printer.printer_name)}</b><small>${esc([printer.manufacturer,printer.model,driver].filter(Boolean).join(' · '))}</small><span class="pk-state ${connection.ready?'is-online':connection.agentDetected?'is-waiting':'is-offline'}"><i></i>${connection.ready?'READY · TEST VERIFIED':connection.agentDetected?'DETECTED · TEST REQUIRED':'NOT READY'}</span></div></div><p class="pk-printer-detail">${esc(connection.detail)}</p>${printer.capabilities?.detected_port?`<div class="pk-printer-meta"><span>Port: ${esc(printer.capabilities.detected_port)}</span><span>Driver: ${esc(printer.capabilities.detected_driver_version||'Version not reported')}</span></div>`:''}${sameModel?'<p class="pk-caution">Another record has the same model. Only create a separate QR label if this is a separate physical printer.</p>':''}${qrCaution}<div class="pk-card-actions">${qrAction}${connection.agentDetected?`<button type="button" class="button button-primary" data-printer-test-confirm="${esc(printer.id)}">${connection.testVerified?'Reconfirm physical test':'Confirm printed test page'}</button>`:''}<button type="button" class="button button-secondary" data-resource-edit="printer" data-record-id="${esc(printer.id)}">Printer settings</button>${state.selectedOrg?.role==='owner'?`<button type="button" class="button-danger" data-resource-delete="printer" data-record-id="${esc(printer.id)}">Remove</button>`:''}</div></article>`;
-    }).join(''):'<div class="pk-empty-inline">No printer records are registered for this shop yet. Use <strong>Add printer manually</strong> to create a record now, or pair the laptop first so PrintKiosk can detect and link the Epson automatically.</div>';
+      const routingNote = connection.ready
+        ? '<p class="pk-printer-meta">Available through this shop desk’s customer QR. The shop can change printer assignments without changing the customer label.</p>'
+        : '<p class="pk-caution">This printer is not yet eligible for customer orders. Link its Windows queue and confirm a physical test page first.</p>';
+      return `<article class="pk-printer-card"><div class="pk-printer-head"><span class="pk-device-icon">${iconHTML('i-printer')}</span><div class="pk-row-copy"><b>${esc(printer.printer_name)}</b><small>${esc([printer.manufacturer,printer.model,driver].filter(Boolean).join(' · '))}</small><span class="pk-state ${connection.ready?'is-online':connection.agentDetected?'is-waiting':'is-offline'}"><i></i>${connection.ready?'READY · TEST VERIFIED':connection.agentDetected?'DETECTED · TEST REQUIRED':'NOT READY'}</span></div></div><p class="pk-printer-detail">${esc(connection.detail)}</p>${printer.capabilities?.detected_port?`<div class="pk-printer-meta"><span>Port: ${esc(printer.capabilities.detected_port)}</span><span>Driver: ${esc(printer.capabilities.detected_driver_version||'Version not reported')}</span></div>`:''}${sameModel?'<p class="pk-caution">Another record has the same model. Keep separate records only for separate physical devices.</p>':''}${routingNote}<div class="pk-card-actions">${connection.agentDetected?`<button type="button" class="button button-primary" data-printer-test-confirm="${esc(printer.id)}">${connection.testVerified?'Reconfirm physical test':'Confirm printed test page'}</button>`:''}<button type="button" class="button button-secondary" data-resource-edit="printer" data-record-id="${esc(printer.id)}">Printer settings</button>${state.selectedOrg?.role==='owner'?`<button type="button" class="button-danger" data-resource-delete="printer" data-record-id="${esc(printer.id)}">Remove</button>`:''}</div></article>`;
+    }).join(''):'<div class="pk-empty-inline">No printer profiles are registered for this shop yet. You can register a profile before the hardware is available, or pair the laptop first and use a Windows-discovered queue. In both cases, the printer stays inactive until the exact Windows queue is linked and a physical test page is confirmed.</div>';
     const onlineCount=agents.filter(agentIsOnline).length;
     const pairingAction=adminPhone?`<div class="pk-phone-scan-note"><b>Phone action</b><span>Open the admin phone Camera app and scan the temporary pairing QR shown on the shop laptop. Approve the laptop after checking its name. Do not use a printer customer QR here.</span></div>`:`<button class="button button-primary pk-pair-cta" type="button" title="Create the one-time pairing QR on this shop laptop" data-connect-computer="${esc(location.id)}" data-organization-id="${esc(state.selectedOrg?.id||'')}">${agents.length?'Pair another laptop':'Create pairing QR on this laptop'} <span aria-hidden="true">→</span></button>`;
-    return `<section class="pk-shop-card"><header class="pk-shop-head"><div><span class="eyebrow">SHOP</span><h2>${esc(location.name)}</h2><p>${esc([location.town,location.county].filter(Boolean).join(' · ')||'Shop location')}</p></div><div class="pk-shop-summary"><b>${printers.length}</b><small>registered printers</small></div></header><div class="pk-shop-body"><section class="pk-zone"><div class="pk-zone-head"><div><span class="eyebrow">STEP 1 · PHONE + LAPTOP</span><h3>Pair the shop laptop with your admin phone</h3><p>The shop laptop displays a one-time approval QR. Your admin phone scans it and approves the laptop. This QR is temporary and is never given to customers.</p></div><span class="pk-counter">${onlineCount}/${agents.length} online</span></div>${noComputers}${pairingAction}<div class="pk-qr-separation-note"><b>Staff pairing QR · temporary</b><span>Displayed on the shop laptop, scanned by the admin phone, expires after five minutes and is used only to approve that computer.</span></div>${computerCards}</section><section class="pk-zone"><div class="pk-zone-head"><div><span class="eyebrow">STEP 2 · CUSTOMER QR LABELS</span><h3>Issue one permanent customer QR per verified printer</h3><p>You can create the printer QR as soon as the printer record exists. Before placing it for customers, connect the laptop, link the correct physical Windows queue and verify a test page. Customers scan this label to send a PDF to that exact printer. It is permanent and different from the temporary laptop-pairing QR above.</p></div><div class="pk-zone-tools"><span class="pk-counter">${printers.filter(p=>printerConnectionState(p).ready).length}/${printers.length} ready</span>${isWorkspaceManager()?`<button class="button button-secondary" type="button" data-add-shop-printer="${esc(location.id)}">＋ Add printer</button>`:''}</div></div><div class="pk-qr-separation-note"><b>Customer printer QR · permanent</b><span>One QR per verified physical printer. Print it and attach it beside that printer so customers know exactly which printer they are sending to.</span></div><div class="pk-printer-list">${printerCards}</div></section></div></section>`;
+    return `<section class="pk-shop-card"><header class="pk-shop-head"><div><span class="eyebrow">SHOP</span><h2>${esc(location.name)}</h2><p>${esc([location.town,location.county].filter(Boolean).join(' · ')||'Shop location')}</p></div><div class="pk-shop-summary"><b>${printers.length}</b><small>registered printers</small></div></header><div class="pk-shop-body"><section class="pk-zone"><div class="pk-zone-head"><div><span class="eyebrow">STEP 1 · PHONE + LAPTOP</span><h3>Pair the shop laptop with your admin phone</h3><p>The shop laptop displays a one-time approval QR. Your admin phone scans it and approves the laptop. This QR is temporary and is never given to customers.</p></div><span class="pk-counter">${onlineCount}/${agents.length} online</span></div>${noComputers}${pairingAction}<div class="pk-qr-separation-note"><b>Staff pairing QR · temporary</b><span>Displayed on the shop laptop, scanned by the admin phone, expires after five minutes and is used only to approve that computer.</span></div>${computerCards}</section><section class="pk-zone"><div class="pk-zone-head"><div><span class="eyebrow">STEP 2 · PRINTER INVENTORY</span><h3>Manage the printers available at this desk</h3><p>Add a printer profile now, or link a queue the laptop has already found. A profile is only a record; the actual Windows queue must be linked and physically test-printed before customers can use it. The customer QR belongs to the shop desk, so you never need to reprint it when you add, replace or move printers.</p></div><div class="pk-zone-tools"><span class="pk-counter">${printers.filter(p=>printerConnectionState(p).ready).length}/${printers.length} ready</span>${isWorkspaceManager()?`<button class="button button-secondary" type="button" data-add-shop-printer="${esc(location.id)}">＋ Register printer profile</button>`:''}</div></div><div class="pk-qr-separation-note"><b>Customer QR · one per shop desk</b><span>Displayed from the connected laptop card above. It routes customers to printers that are currently connected, physical and test-verified. Printer changes do not require a new customer QR.</span></div><div class="pk-printer-list">${printerCards}</div></section></div></section>`;
   }).join('');
   const emptyShops=`<div class="pk-empty-inline"><b>No shop has been added yet.</b><p>First create your business, then add the physical shop where the laptop and printer are located.</p>${routeButton('businesses','Set up business and shop',true)}</div>`;
   const emptyBusiness=`<div class="pk-empty-inline"><b>No business selected.</b><p>Open your existing business first. Do not create a duplicate business just to pair a laptop.</p>${routeButton('businesses','Open business setup',true)}</div>`;
-  return heading('Devices & printer setup','CONNECT · DETECT · TEST · SERVE CUSTOMERS','The shop laptop creates the pairing QR; the admin phone scans and approves it. Then the laptop detects and links the physical printer.',routeButton('dashboard','Back to overview'))+workspaceNotice()+roleGuide+`<section class="pk-flow-banner"><div class="pk-flow-step"><span>1</span><div><b>Shop laptop</b><small>Create the one-time pairing QR here.</small></div></div><div class="pk-flow-arrow">→</div><div class="pk-flow-step"><span>2</span><div><b>Admin phone</b><small>Scan the laptop QR and approve the shop.</small></div></div><div class="pk-flow-arrow">→</div><div class="pk-flow-step"><span>3</span><div><b>Epson printer</b><small>Detect, link, test and create its customer QR.</small></div></div></section>`+(state.selectedOrg?(shops||emptyShops):emptyBusiness)+panel('Customer QR destination','This is the public HTTPS website customers will reach after scanning the QR label on a printer.',portalForm);
+  return heading('Devices & printer setup','CONNECT · DETECT · TEST · SERVE CUSTOMERS','The shop laptop creates a one-time pairing QR; the admin phone scans and approves it. The laptop then discovers printers, while one permanent shop-desk QR routes customers to whichever verified printers are currently available.',routeButton('dashboard','Back to overview'))+workspaceNotice()+roleGuide+`<section class="pk-flow-banner"><div class="pk-flow-step"><span>1</span><div><b>Shop laptop</b><small>Create the one-time pairing QR here.</small></div></div><div class="pk-flow-arrow">→</div><div class="pk-flow-step"><span>2</span><div><b>Admin phone</b><small>Scan the laptop QR and approve the shop.</small></div></div><div class="pk-flow-arrow">→</div><div class="pk-flow-step"><span>3</span><div><b>Printers</b><small>Discover, link and test any printer on this laptop.</small></div></div></section>`+(state.selectedOrg?(shops||emptyShops):emptyBusiness)+panel('Customer QR destination','This is the public HTTPS website customers reach after scanning the permanent QR for a shop desk.',portalForm);
 }
 
 function renderPricing() {
@@ -1104,7 +1104,7 @@ function renderJobs() {
     const action=`<div class="job-actions">${managed?`<button type="button" class="button button-secondary" data-job-file="${esc(j.id)}">Open PDF</button>`:''}${j.public_tracking_token?`<button type="button" class="button button-secondary" data-job-qr="${esc(j.id)}">Job ticket QR</button>`:''}${mpesaAction}${canSend?`<button type="button" class="button button-primary" data-job-send="${esc(j.id)}">Send to printer →</button>`:''}${statusControl}</div>`;
     const printerStatus=printer?`${esc(printer.printer_name)}${ready?' · physical test verified':' · not ready'}`:'Not assigned';
     return `<tr><td><b>${esc(j.customer_name||'Customer')}</b><small>${esc(j.original_filename||'No filename')} · ${esc(j.customer_phone||'')}</small>${error}</td><td>${esc(j.color_mode)} · ${esc(j.sides)} · ${j.copies} copy/copies · ${j.page_count} pages<small>${printerStatus}</small></td><td>${kes(j.amount)}${j.pricing_snapshot?.requires_staff_confirmation?'<small>Staff must confirm final document and amount.</small>':''}${mpesaDetail}</td><td><span class="status-pill status-${esc(j.status)}">${esc(j.status.replaceAll('_',' '))}</span>${j.status==='submitted'?'<small>Windows accepted the PDF job. Check the printer output before marking completed.</small>':''}</td><td>${action}</td></tr>`;
-  }).join('')}</tbody></table></div>`:emptyState('No print jobs yet','Customers scan a physical printer QR, upload a PDF and receive a tracking ticket. Orders appear here for staff review.');
+  }).join('')}</tbody></table></div>`:emptyState('No print jobs yet','Customers scan the shop-desk QR, choose an available printer, upload a PDF and receive a tracking ticket. Orders appear here for staff review.');
   const steps=`<div class="print-flow-steps"><div><b>1 · Review</b><small>Open the PDF and confirm the selected printer, page count and print options.</small></div><div><b>2 · Confirm payment</b><small>Confirm CASH manually, or send a Daraja STK prompt and wait for server verification before dispatch.</small></div><div><b>3 · Send to printer</b><small>The laptop connector downloads the private PDF and sends it to the mapped Windows printer.</small></div><div><b>4 · Confirm collection</b><small>Mark completed only after paper physically comes out and the customer receives it.</small></div></div>`;
   const warning=state.workspaceError?`<div class="notice is-error">${esc(state.workspaceError)}</div>`:'';
   return heading('Print orders','CUSTOMER ORDER WORKFLOW','Review customer PDFs, verify payment, send paid work to a physically tested printer and confirm the finished pages.',routeButton('dashboard','Back to overview'))+workspaceNotice()+warning+panel('Order workflow','Printing is never released before staff approval.',steps)+panel('Incoming & active orders',`${state.jobs.length} recent order(s) · private PDF files`,rows)+`<div class="notice"><b>Important:</b> the connector reports when Windows accepts the PDF for printing. It cannot prove paper physically came out. A staff member must verify output before marking the order completed. M-Pesa is only marked paid after a Daraja callback or server-side status query verifies the STK transaction.</div>`;
@@ -1470,7 +1470,7 @@ async function submitOperation(form) {
       await loadWorkspaceData(state.selectedOrg.id);
       document.querySelector('#resource-editor')?.remove();
       navigateTo('printers');
-      showToast('Printer record added. Pair the laptop, detect the Windows printer and verify a physical test page before marking it ready.','success');
+      showToast('Printer profile saved as Not connected. When the printer is available, connect it to a shop laptop, link its Windows queue and confirm a physical test page.','success');
     }catch(error){showToast(error?.message||'Could not add the printer. Check your business permissions.','error');}
     finally{if(submit){submit.disabled=false;submit.textContent=original;}}
     return;
@@ -1767,7 +1767,7 @@ async function updateJobStatus(id,status,select) {
 }
 
 const QUICK_COMMANDS = [
-  ['dashboard','Overview',"See today's shop activity"],['printers','Devices & QR','Connect laptops and manage printer QR labels'],
+  ['dashboard','Overview',"See today's shop activity"],['printers','Devices & QR','Connect shop laptops, verify printer queues and manage the shop QR'],
   ['jobs','Print orders','Review customer PDFs and dispatch work'],['businesses','Business profile','Manage your business and shops'],
   ['pricing','Prices','Change customer print rates'],['performance','Performance','Review stock and printer costs'],
   ['team','Team access','Manage staff permissions'],['payments','Payments','Review M-Pesa attempts and receipts'],
@@ -1820,7 +1820,8 @@ function bindEvents() {
     if(event.target.closest('[data-mpesa-close]')){document.querySelector('#mpesa-request-modal')?.remove();return;}
     const mpesaStart=event.target.closest('[data-mpesa-start]'); if(mpesaStart){openMpesaRequestDialog(mpesaStart.dataset.mpesaStart);return;}
     const mpesaQuery=event.target.closest('[data-mpesa-query]'); if(mpesaQuery){void refreshMpesaPayment(mpesaQuery.dataset.mpesaQuery,mpesaQuery);return;}
-    const printerQr=event.target.closest('[data-printer-qr]'); if(printerQr){const row=state.printers.find(x=>x.id===printerQr.dataset.printerQr);if(row)void openPrinterQr(row);return;}
+    if(event.target.closest('[data-customer-preview]')){const previewUrl=new URL('customer.html',location.href);previewUrl.searchParams.set('preview','1');window.open(previewUrl.toString(),'_blank','noopener');return;}
+    const stationQr=event.target.closest('[data-station-customer-qr]'); if(stationQr){void openStationCustomerQr(stationQr.dataset.stationCustomerQr);return;}
     const roleOverride=event.target.closest('[data-device-role]'); if(roleOverride){try{if(roleOverride.dataset.deviceRole==='auto')localStorage.removeItem('printkiosk-device-role');else localStorage.setItem('printkiosk-device-role',roleOverride.dataset.deviceRole);}catch{} renderCurrentRoute(); showToast(roleOverride.dataset.deviceRole==='auto'?'Automatic device detection restored.':roleOverride.dataset.deviceRole==='phone'?'This browser is now set to admin phone / scanner mode.':'This browser is now set to shop laptop / QR creator mode.','success'); return;}
     const repairAgent=event.target.closest('[data-agent-repair]'); if(repairAgent){downloadConnectorRepair(repairAgent.dataset.agentRepair);return;}
     const connectComputer=event.target.closest('[data-connect-computer], [data-reconnect-shop]'); if(connectComputer){const shopId=connectComputer.dataset.connectComputer||connectComputer.dataset.reconnectShop;const url=new URL('connect.html',location.href);url.searchParams.set('business',connectComputer.dataset.organizationId||state.selectedOrg?.id||'');url.searchParams.set('shop',shopId);location.href=url.toString();return;}
@@ -1955,7 +1956,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r7fix1', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10-desk-qr', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);
