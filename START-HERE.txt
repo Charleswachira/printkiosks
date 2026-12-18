@@ -1,16 +1,16 @@
-PRINTKIOSK R10.3 — ETLAS FULL DIAGNOSTICS & PRINTER CHECK BUILD
+PRINTKIOSK R10.4 — FASTER LAPTOP REPORTING & CUSTOMER QR REPAIR
 
 HOSTING
 - GitHub Pages project site: https://charleswachira.github.io/printkiosk/
 - This ZIP is flat. Upload the CONTENTS to the root of the existing printkiosk repository; do not create a nested PrintKiosk directory.
-- Keep the /printkiosk/ repository path in public links. Local assets and the service worker use relative paths.
+- The permanent customer QR now derives its public base folder from the page currently serving index.html. For this repository's GitHub Pages project site that is normally /printkiosk/; a user-site or custom-domain root correctly uses /. Do not manually force a path from a different deployment.
 - After publishing, hard-refresh the laptop and both phones. If the app was installed as a PWA, close it fully and reopen it after the new cache version is installed.
 
 THE THREE-DEVICE FLOW
 1. On the shop laptop, open PrintKiosk, sign in, choose the correct business and shop, then open Devices & QR. Create the temporary laptop-pairing QR on that laptop.
 2. On the admin phone, use the normal Camera app to scan the temporary QR. Check the computer name and shop before approving it.
 3. Return to the laptop. Download the one-file .bat setup created after approval and run it. It installs the connector for the current signed-in Windows account using Task Scheduler. The connector starts automatically at Windows sign-in and writes its log to %LOCALAPPDATA%\PrintKiosk\logs\connector.log.
-4. The first successful Supabase heartbeat confirms that the laptop connector is installed and connected. After publishing a new release, open Devices & QR on the shop laptop and use “Update / repair connector on this laptop” on its existing computer card. This checks the saved approved device ID, updates the PowerShell files and restarts the same pairing; it does not create a new QR. Refresh Devices & QR on the admin phone afterward.
+4. The connector sends an immediate lightweight Supabase heartbeat before the longer printer scan. The admin phone checks the device report every 5 seconds while Devices & QR is open. After publishing a new release, open Devices & QR on the shop laptop and use “Update / repair connector on this laptop” on its existing computer card. This checks the saved approved device ID, updates the PowerShell files and restarts the same pairing; it does not create a new QR. Refresh Devices & QR on the admin phone afterward.
 5. Open the online laptop card and choose “Create / show customer QR for this desk”. This is the second, permanent QR. It belongs to the shop desk, not an individual printer. It remains the same when printers are added, replaced, moved or mapped to another authorised laptop at that desk.
 6. Use the second phone as a customer device. Open its Camera app and scan the permanent customer QR. Customers do not need a PrintKiosk account or app installation.
 7. The customer page checks the live desk configuration. One eligible printer is selected automatically; if several are eligible, the customer chooses. Only mapped physical queues that are currently present on a live laptop and have passed a staff-confirmed physical test are offered.
@@ -75,3 +75,13 @@ R10.3 — FULL REMOTE PRINTER CHECKS
 - The first heartbeat can be faster than the extended diagnostics scan. The installer waits up to 60 seconds for the first accepted queue report or an explicit connection error; extended diagnostics continue in the background.
 - The database migrations `20261218160816_agent_commands_full_printer_check.sql` and `20261218161246_agent_command_expiry_recovery.sql` add the private laptop-command queue, manager-only request/result RPCs, and safe expiry for abandoned commands. Both have already been applied to the connected project; for another project, apply migrations in chronological order.
 - The setup percentage remains below 100% until a physical printer queue is found, mapped and a real paper test is confirmed. A list of virtual Windows queues does not count as printer readiness.
+
+
+R10.4 — LIVE REPORTING AND CUSTOMER QR REPAIR
+- The connector sends a minimal accepted online heartbeat before the Windows WMI / spooler / Plug-and-Play scan. The fuller queue and hardware reports follow afterward, so QR eligibility and online presence no longer wait for every diagnostic probe.
+- Devices & QR refreshes only the device_agents report while device-related views are open, every 5 seconds. It no longer reloads memberships, finance, inventory, orders and settings for every laptop heartbeat.
+- The public customer destination is derived from the app's actual deployment folder. This supports both a repository project site (/printkiosk/) and a root GitHub Pages site without forcing one path.
+- Customer QR uses a medium error-correction profile and a larger vector preview, with SVG / PNG exports preserved. The QR window has an Open customer page action to verify the link before printing.
+- A .nojekyll file is included to keep GitHub Pages from applying Jekyll processing to the static asset tree.
+- If “Open customer page” still returns GitHub 404 after deployment, check the selected GitHub Pages publishing branch/folder and confirm that `customer.html` sits beside `index.html` in that published root. Do not upload the extracted folder as a nested directory. Use the in-app “Preview customer page” action rather than guessing a second URL.
+- No Supabase schema change or database reset is required. To receive the faster initial heartbeat and quick system identity from this release, update the existing background connector once after the website update. Use “Update / repair connector on this laptop”; it retains the approved device ID and pairing secret and does not create another phone QR.

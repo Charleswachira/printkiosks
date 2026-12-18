@@ -1,4 +1,4 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r10.3-full-printer-check';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10.4-live-report-qr';
 
 const supabaseUrl = String(APP_CONFIG.supabaseUrl || '').trim().replace(/\/+$/, '');
 const supabaseKey = String(APP_CONFIG.supabaseKey || APP_CONFIG.supabasePublishableKey || APP_CONFIG.supabaseAnonKey || '').trim();
@@ -37,7 +37,7 @@ export function initializeSupabase() {
     if (!createClient) throw new Error('The Supabase client library could not load. Check internet/CDN access and refresh. ' + errors.join(' | '));
     supabase = createClient(supabaseUrl, supabaseKey, {
       auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true, flowType: 'pkce' },
-      global: { headers: { 'X-Client-Info': `PrintKiosk/${APP_CONFIG.appVersion || 'pk-20261218-r10.3-full-printer-check'}` } }
+      global: { headers: { 'X-Client-Info': `PrintKiosk/${APP_CONFIG.appVersion || 'pk-20261218-r10.4-live-report-qr'}` } }
     });
     isSupabaseConfigured = true;
     return supabase;

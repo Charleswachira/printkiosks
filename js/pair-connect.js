@@ -1,8 +1,8 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r10.3-full-printer-check';
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10.3-full-printer-check';
-import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.3-full-printer-check';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10.4-live-report-qr';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10.4-live-report-qr';
+import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.4-live-report-qr';
 
-const V = 'pk-20261218-r10.3-full-printer-check';
+const V = 'pk-20261218-r10.4-live-report-qr';
 const $ = selector => document.querySelector(selector);
 const startButton = $('#start-pairing');
 const downloadButton = $('#download-kit');

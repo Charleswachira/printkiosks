@@ -81,3 +81,13 @@ QA RECORD
 - Fixed command completion handling so failures are returned to the admin workspace instead of leaving a claimed command without a result.
 - Current shop laptop has four virtual queues and zero physical Windows printer queues; therefore the 5/6 checklist (83%) is the correct state until an actual printer is installed, mapped and physically tested.
 - Static JavaScript, asset and archive checks are performed for this package. Native Windows PowerShell execution, a live phone-to-laptop command round-trip and physical print output cannot be run in this Linux build environment and remain acceptance tests on the shop laptop.
+
+
+## R10.4 live reporting and customer QR repair
+
+- Added an immediate lightweight laptop heartbeat before slower Windows queue and hardware discovery.
+- Added a focused device report refresh every 5 seconds on device-related views; a separate 30-second refresh handles the wider dashboard figures. This avoids repeatedly querying unrelated business, finance, inventory and order tables for every laptop heartbeat.
+- Changed customer portal base resolution to follow the folder serving the current admin page. This supports GitHub Pages project sites, user-site roots and custom-domain roots without forcing `/printkiosk` onto every host.
+- Increased the on-screen customer QR size, changed its error-correction level from H to M to reduce excessive matrix density, retained vector output, and added an Open customer page verification action.
+- Added `.nojekyll`, a live report progress component, quick OS/version/architecture facts in the initial connector heartbeat and clearer staged-diagnostic messaging.
+- No database migration was added.

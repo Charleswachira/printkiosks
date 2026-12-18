@@ -1,5 +1,5 @@
-import { APP_CONFIG } from '../config.js?v=pk-20261218-r10.3-full-printer-check';
-import { supabase, isSupabaseConfigured, supabaseStartupError } from '../supabase.js?v=pk-20261218-r10.3-full-printer-check';
+import { APP_CONFIG } from '../config.js?v=pk-20261218-r10.4-live-report-qr';
+import { supabase, isSupabaseConfigured, supabaseStartupError } from '../supabase.js?v=pk-20261218-r10.4-live-report-qr';
 
 function requireClient() {
   if (!isSupabaseConfigured || !supabase) {

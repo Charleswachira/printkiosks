@@ -64,3 +64,20 @@ Live database migration and resolver checks are complete. The live GitHub Pages 
 - Static QA run after the final edits: 135 checks passed, zero failed. These include Node syntax checks for JavaScript modules and inline scripts, local HTML asset references, manifest JSON, CSS brace balance, app/service-worker repair assertions and representative `asList` test vectors. PowerShell source strings/comments/brackets were statically balanced. The ZIP archive integrity test passed.
 - Supabase migration records and RPC execute privileges were checked after both R10.3 migrations were applied. No customer-facing table or existing business data was reset.
 - Not verified in this environment: native Windows PowerShell parser/runtime, Windows command polling end-to-end, USB/Wi-Fi hardware detection on a physical printer, and actual paper output. Do not treat package checks as proof of these live operations.
+
+
+## R10.4 static QA additions
+- The public QR base URL is derived from the app's actual directory (root or /printkiosk project directory).
+- The QR payload generated from the screenshot-style customer station URL was generated and decoded successfully with the bundled QR engine at medium error correction.
+- Devices & QR uses a single-table device_agents refresh while watching laptop reports; the full workspace refresh remains available for other interactions.
+- The connector first sends a minimal online heartbeat before beginning printer and extended diagnostics. This allows an online state to be shown while the detailed report is still collecting.
+- Live GitHub Pages deployment, current public path selection, Windows connector runtime and phone-camera QR scans still require owner acceptance testing; these are not claimed as executed in this build environment.
+
+
+## R10.4 live report and customer QR checks
+- App and connector build tags advanced to `pk-20261218-r10.4-live-report-qr` / `r10.4-live-report-qr`.
+- Device cards now poll only `device_agents` every 5 seconds; the full dashboard refresh remains on a separate 30-second interval.
+- The connector sends an initial heartbeat with Windows version/build, OS architecture and PowerShell version before any printer/WMI discovery. Full hardware facts still upload when the extended scan completes.
+- Customer portal URL base is derived from the active deployment folder and preserves root/project-site layouts. The customer page file is included at the published root, and `.nojekyll` is present.
+- Customer QR now uses medium error correction, a larger vector preview and an explicit open-customer-page check. SVG/PNG downloads remain available.
+- JavaScript syntax, static asset references, QR decoding and archive integrity are checked locally below. Live GitHub Pages routing, current Supabase behavior and real phone camera scans remain user-device acceptance tests.

@@ -1,12 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10.3-full-printer-check';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10.4-live-report-qr';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261218-r10.3-full-printer-check';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10.3-full-printer-check';
-import { showToast } from './components/toast.js?v=pk-20261218-r10.3-full-printer-check';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10.3-full-printer-check';
-import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.3-full-printer-check';
+} from './auth/auth-service.js?v=pk-20261218-r10.4-live-report-qr';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10.4-live-report-qr';
+import { showToast } from './components/toast.js?v=pk-20261218-r10.4-live-report-qr';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10.4-live-report-qr';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.4-live-report-qr';
 
 const state = {
   user: null,
@@ -112,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const build = 'pk-20261218-r10.3-full-printer-check';
+  const build = 'pk-20261218-r10.4-live-report-qr';
   const safeAgentId = String(agentId || '');
   if (!/^[0-9a-f-]{36}$/i.test(safeAgentId)) {
     showToast('The approved laptop ID is invalid. Refresh Devices & QR and try again.', 'error');
@@ -261,16 +261,52 @@ function refreshWorkspaceSwitcher() {
   select.value = state.selectedOrg?.id || '';
 }
 let agentPollingTimer = null;
+let workspacePollingTimer = null;
+let agentReportPollBusy = false;
+async function refreshAgentReports() {
+  if (!state.user || !state.selectedOrg || agentReportPollBusy || state.loadingWorkspace) return;
+  const organizationId = state.selectedOrg.id;
+  agentReportPollBusy = true;
+  try {
+    // Device cards only need the one frequently changing table. Avoid reloading
+    // memberships, finance, orders, settings and inventory on every heartbeat.
+    const { data, error } = await supabase.from('device_agents')
+      .select('*').eq('organization_id', organizationId)
+      .order('last_seen_at', { ascending: false });
+    if (error) throw error;
+    if (state.selectedOrg?.id !== organizationId) return;
+    state.agents = data || [];
+    if (['dashboard','stations','printers','performance'].includes(state.route)) renderCurrentRoute();
+  } catch (error) {
+    console.info('Laptop report refresh skipped:', error?.message || error);
+  } finally {
+    agentReportPollBusy = false;
+  }
+}
 function startAgentStatusPolling() {
-  if (agentPollingTimer) return;
-  agentPollingTimer = window.setInterval(async () => {
-    if (!state.user || !state.selectedOrg || state.loadingWorkspace || !['dashboard','stations','printers','performance'].includes(state.route)) return;
-    const active=document.activeElement;
-    if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
-    if (document.querySelector('#resource-editor, #printkiosk-qr-modal')) return;
-    await loadWorkspaceData(state.selectedOrg.id);
-    renderCurrentRoute();
-  },25000);
+  if (!agentPollingTimer) {
+    // A small, targeted read keeps the admin phone's laptop cards fresh without
+    // reloading orders, payments, inventory and settings on every heartbeat.
+    agentPollingTimer = window.setInterval(async () => {
+      if (!state.user || !state.selectedOrg || state.loadingWorkspace || !['dashboard','stations','printers','performance'].includes(state.route)) return;
+      if (document.visibilityState === 'hidden') return;
+      const active = document.activeElement;
+      if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
+      if (document.querySelector('#resource-editor, #printkiosk-qr-modal')) return;
+      await refreshAgentReports();
+    }, 5000);
+  }
+  if (!workspacePollingTimer) {
+    // Non-device business figures still refresh, but at a calmer interval and
+    // only on routes where those figures are actually visible.
+    workspacePollingTimer = window.setInterval(async () => {
+      if (!state.user || !state.selectedOrg || state.loadingWorkspace || !['dashboard','performance'].includes(state.route)) return;
+      if (document.visibilityState === 'hidden') return;
+      if (document.querySelector('#resource-editor, #printkiosk-qr-modal')) return;
+      try { await loadWorkspaceData(state.selectedOrg.id); renderCurrentRoute(); }
+      catch (error) { console.info('Scheduled workspace refresh skipped:', error?.message || error); }
+    }, 30000);
+  }
 }
 
 async function loadProfileForUser(userId) {
@@ -695,32 +731,33 @@ function renderLocations() {
 }
 function renderStations(){return renderPrinters();}
 
+function currentDeploymentBaseUrl() {
+  const path = location.pathname || '/';
+  let directory;
+  if (path.endsWith('/')) directory = path;
+  else if (/\.html?$/i.test(path)) directory = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+  else directory = `${path}/`;
+  return `${location.origin}${directory}`.replace(/\/$/, '');
+}
 function getPublicPortalBaseUrl() {
-  const githubPagesBase = 'https://charleswachira.github.io/printkiosk';
+  const currentBase = currentDeploymentBaseUrl();
   try {
     const saved = localStorage.getItem('printkiosk-public-portal-url');
     if (saved) {
       const parsed = new URL(saved);
-      // A prior Netlify deployment may still be saved on the admin phone/laptop.
-      // Do not create new customer labels that point to the retired host.
-      if (parsed.hostname === 'peppy-strudel-fc2431.netlify.app') {
-        localStorage.setItem('printkiosk-public-portal-url', githubPagesBase);
-        return githubPagesBase;
-      }
-      if (parsed.hostname === 'charleswachira.github.io') {
-        const current = `${parsed.origin}/printkiosk`;
-        if (parsed.pathname.replace(/\/$/, '') !== '/printkiosk') localStorage.setItem('printkiosk-public-portal-url', current);
-        return current;
+      // Legacy Netlify and hard-coded GitHub Pages paths must not override the
+      // actual directory serving this app (root site vs /repository project site).
+      if (parsed.hostname === 'peppy-strudel-fc2431.netlify.app' || parsed.hostname === 'charleswachira.github.io') {
+        if (saved.replace(/\/$/, '') !== currentBase) localStorage.setItem('printkiosk-public-portal-url', currentBase);
+        return currentBase;
       }
       return parsed.toString().replace(/\/$/, '');
     }
-  } catch { /* fall through to the current secure deployment origin */ }
-  if (location.hostname === 'charleswachira.github.io') return githubPagesBase;
-  if (location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
-    return new URL('./', location.href).toString().replace(/\/$/, '');
-  }
+  } catch { /* fall through to the active deployment folder */ }
+  if (location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) return currentBase;
   return '';
 }
+
 function publicPageUrl(page, parameter, token) {
   const base = getPublicPortalBaseUrl();
   if (!base) throw new Error('Set your public HTTPS portal URL first. A localhost preview cannot be scanned by a customer phone.');
@@ -730,7 +767,7 @@ function publicPageUrl(page, parameter, token) {
 }
 function makeQrSvg(payload) {
   if (!window.PrintKioskQR?.QRCode) throw new Error('The offline QR generator did not load. Refresh the app and try again.');
-  const qr = new window.PrintKioskQR.QRCode(0, window.PrintKioskQR.ErrorCorrectLevel.H);
+  const qr = new window.PrintKioskQR.QRCode(0, window.PrintKioskQR.ErrorCorrectLevel.M);
   qr.addData(payload); qr.make();
   const count = qr.getModuleCount();
   let path = '';
@@ -749,7 +786,7 @@ function showQrCard({title,subtitle,url,kind='station'}) {
   const instruction = isDeskCustomer ? 'CUSTOMERS SCAN THIS LABEL TO SEND A PDF TO THIS SHOP' : isPrinter ? 'INTERNAL ROUTE · DO NOT PRINT AS THE CUSTOMER LABEL' : kind === 'station' ? 'LEGACY SHOP QR' : 'SCAN TO TRACK THIS PRINT ORDER';
   const usage = isDeskCustomer ? 'This permanent QR belongs to the shop desk, not a particular printer. Customers see only physical printers currently connected to the paired laptop and verified by staff. You can replace, move or add printers without reprinting this label.' : isPrinter ? 'This token is retained internally so existing order-creation functions can route a selected printer. New customer labels are shop-desk QR codes.' : kind === 'station' ? 'Legacy shop QR retained for backwards compatibility.' : 'Keep this order ticket private. Anyone with this link can see the public tracking status for this order.';
   const host = document.createElement('div'); host.id='printkiosk-qr-modal'; host.className='qr-modal';
-  host.innerHTML = `<div class="qr-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)} QR code"><button class="qr-close" type="button" data-qr-close aria-label="Close">×</button><div class="qr-print-card"><div class="qr-brand">PRINTKIOSK</div><span class="qr-card-eyebrow">${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(subtitle)}</p><div class="qr-symbol">${svg}</div><strong>${instruction}</strong><small>${esc(url)}</small><div class="qr-foot">${usage}</div></div><div class="qr-actions"><button class="button button-secondary" type="button" data-qr-download-svg>SVG</button><button class="button button-secondary" type="button" data-qr-download-png>PNG</button><button class="button button-secondary" type="button" data-qr-copy-link>Copy link</button><button class="button button-primary" type="button" data-qr-print>Print label</button></div></div>`;
+  host.innerHTML = `<div class="qr-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)} QR code"><button class="qr-close" type="button" data-qr-close aria-label="Close">×</button><div class="qr-print-card"><div class="qr-brand">PRINTKIOSK</div><span class="qr-card-eyebrow">${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(subtitle)}</p><div class="qr-symbol">${svg}</div><strong>${instruction}</strong><small>${esc(url)}</small><div class="qr-foot">${usage}</div></div><div class="qr-actions"><button class="button button-secondary" type="button" data-qr-download-svg>SVG</button><button class="button button-secondary" type="button" data-qr-download-png>PNG</button><button class="button button-secondary" type="button" data-qr-copy-link>Copy link</button><button class="button button-primary" type="button" data-qr-open-link>Open customer page ↗</button><button class="button button-secondary" type="button" data-qr-print>Print label</button></div></div>`;
   document.body.append(host);
   host.querySelector('[data-qr-close]')?.focus();
 }
@@ -835,6 +872,16 @@ async function ensureBranchStation(location) {
 function validTimestamp(value) { if (!value) return null; const time = Date.parse(value); return Number.isFinite(time) && time > 946684800000 ? new Date(time) : null; }
 function safeDateLabel(value, fallback='Not reported') { const date=validTimestamp(value); return date ? formatDate(date) : fallback; }
 function safeLastSeen(value) { return safeDateLabel(value, 'Never connected'); }
+function relativeLastSeen(value) {
+  const date = validTimestamp(value);
+  if (!date) return 'No accepted check-in yet';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 5) return 'Checked in just now';
+  if (seconds < 60) return `Checked in ${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `Checked in ${minutes}m ago`;
+  return `Checked in ${Math.floor(minutes / 60)}h ago`;
+}
 function agentIsOnline(agent) { const date=validTimestamp(agent?.last_seen_at); if(!agent || agent.status!=='online' || !date) return false; const age=Date.now()-date.getTime(); return age<120000 && age>-300000; }
 function getStationAgent(stationId) {
   return state.agents.filter(a=>a.station_id===stationId).sort((a,b)=>(validTimestamp(b.last_seen_at)?.getTime()||0)-(validTimestamp(a.last_seen_at)?.getTime()||0))[0] || null;
@@ -1047,7 +1094,7 @@ function detectedPrinterMatches(printer, device) {
 function renderPrinters(){
   const portalBase=getPublicPortalBaseUrl();
   const adminPhone=isAdminPhoneDevice();
-  const portalForm=`<div class="pk-customer-portal-tools"><form class="inline-portal-form" data-form="portal-url"><div><b>Customer upload website</b><small>The permanent customer QR belongs to a shop desk, not an individual printer.</small></div><input name="portal_url" type="url" inputmode="url" placeholder="https://charleswachira.github.io/printkiosk/" value="${esc(portalBase)}" required><button type="submit" class="button button-secondary">Save address</button></form><button type="button" class="button button-secondary" data-customer-preview>Preview customer page ↗</button></div>`;
+  const portalForm=`<div class="pk-customer-portal-tools"><form class="inline-portal-form" data-form="portal-url"><div><b>Customer upload website</b><small>The permanent customer QR belongs to a shop desk, not an individual printer.</small></div><input name="portal_url" type="url" inputmode="url" placeholder="https://your-shop-domain.example/" value="${esc(portalBase)}" required><button type="submit" class="button button-secondary">Save address</button></form><button type="button" class="button button-secondary" data-customer-preview>Preview customer page ↗</button></div>`;
   const roleGuide=adminPhone
     ? `<section class="pk-role-banner pk-role-phone"><div class="pk-role-icon">ADMIN<br>PHONE</div><div><span class="eyebrow">DEVICE ROLE · ADMIN PHONE / SCANNER</span><h2>Use this phone to approve shop laptops and manage your business.</h2><p>Open the Camera app and scan the <strong>temporary staff-pairing QR</strong> displayed on the shop laptop. Check the computer name, choose the correct business and shop, then approve it. This phone does not create the pairing code. Customers never use this QR.</p><div class="pk-role-steps"><span>1 · Laptop displays temporary QR</span><span>2 · Admin phone scans</span><span>3 · Admin approves laptop</span></div><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="laptop">Use shop-laptop mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`
     : `<section class="pk-role-banner pk-role-laptop"><div class="pk-role-icon">SHOP<br>LAPTOP</div><div><span class="eyebrow">DEVICE ROLE · SHOP LAPTOP / QR DISPLAY</span><h2>Use this computer to display the one-time staff-pairing QR and run the printer connector.</h2><p>Choose the correct shop and press <strong>Create pairing QR on this laptop</strong>. Your admin phone scans and approves this computer. After pairing, this laptop detects the real printers and sends accepted print jobs to them. It does not approve itself.</p><div class="pk-role-actions"><button type="button" class="button button-secondary button-small" data-device-role="phone">Use admin-phone mode</button><button type="button" class="button button-secondary button-small" data-device-role="auto">Use automatic detection</button></div></div></section>`;
@@ -1060,20 +1107,27 @@ function renderPrinters(){
       const hasHeartbeat=Boolean(validTimestamp(agent.last_seen_at));
       const setupFailed=agent.status==='error';
       const statusLabel=online?'Online and reporting':setupFailed?'Setup attempted · connector reported an error':hasHeartbeat?'Paired · currently offline':'Approved · awaiting first successful check-in';
+      const diagnosticsState=String(facts.diagnostics_status||'pending');
+      const collecting=diagnosticsState==='collecting'||diagnosticsState==='pending';
+      const pendingFact=diagnosticsState==='collecting'?'Collecting…':diagnosticsState==='partial'?'Not available in partial report':'Not yet reported';
       const networkAdapters=asList(facts.physical_network_adapters);
-      const networkSummary=networkAdapters.length?networkAdapters.map(item=>[item.name,item.status,item.link_speed].filter(Boolean).join(' · ')).join(' | '):'No active physical adapter reported';
+      const networkSummary=networkAdapters.length?networkAdapters.map(item=>[item.name,item.status,item.link_speed].filter(Boolean).join(' · ')).join(' | '):(collecting?'Collecting network details…':'No active physical adapter reported');
       const volumeFacts=asList(facts.system_volumes);
       const diskFacts=asList(facts.physical_disks);
       const memoryModules=asList(facts.memory_modules);
       const cpuSummary=[facts.cpu_cores?`${facts.cpu_cores} cores`:null,facts.logical_processors?`${facts.logical_processors} logical processors`:null].filter(Boolean).join(' · ');
-      const volumeSummary=volumeFacts.length?volumeFacts.map(item=>`${item.drive||'Drive'} ${item.free_gb??'—'} GB free / ${item.total_gb??'—'} GB`).join(' | '):(facts.system_drive_total_gb?`${facts.system_drive_free_gb??'—'} GB free of ${facts.system_drive_total_gb} GB`:'Not yet reported');
-      const deviceRows=[['Computer',[facts.computer_manufacturer,facts.computer_model].filter(Boolean).join(' ')||agent.host_name||'Shop laptop'],['Operating system',[facts.operating_system,facts.os_version,facts.os_build?`Build ${facts.os_build}`:''].filter(Boolean).join(' · ')||agent.platform||'Not yet reported'],['Processor',facts.processor||'Not yet reported'],['CPU layout',cpuSummary||'Not yet reported'],['Memory',facts.total_memory_gb?`${facts.free_memory_gb??'—'} GB free of ${facts.total_memory_gb} GB`:'Not yet reported'],['Storage volumes',volumeSummary],['Physical disks',diskFacts.length?diskFacts.map(item=>[item.model,item.size_gb?`${item.size_gb} GB`:null].filter(Boolean).join(' · ')).join(' | '):'Not yet reported'],['Architecture',facts.architecture||'Not yet reported'],['BIOS',[facts.bios_manufacturer,facts.bios_version].filter(Boolean).join(' · ')||'Not yet reported'],['Mainboard',[facts.baseboard_manufacturer,facts.baseboard_product].filter(Boolean).join(' · ')||'Not yet reported'],['PowerShell',facts.powershell_version?`${facts.powershell_version} · ${facts.powershell_edition||'edition unknown'}`:'Not yet reported'],['Print Spooler',facts.print_spooler_status||'Not yet reported'],['Network adapters',networkSummary],['Printer queues',`${facts.windows_printer_queue_count??detected.length} total · ${facts.physical_printer_queue_count??'—'} physical candidates`],['Printer hardware',`${facts.printer_hardware_device_count??'—'} Plug-and-Play candidate(s)`],['Full diagnostics',facts.diagnostics_status==='complete'?'Complete':facts.diagnostics_status==='collecting'?'Still collecting':facts.diagnostics_status==='partial'?'Partial · check log':'Awaiting collection']];
+      const volumeSummary=volumeFacts.length?volumeFacts.map(item=>`${item.drive||'Drive'} ${item.free_gb??'—'} GB free / ${item.total_gb??'—'} GB`).join(' | '):(facts.system_drive_total_gb?`${facts.system_drive_free_gb??'—'} GB free of ${facts.system_drive_total_gb} GB`:pendingFact);
+      const operatingSystem=[facts.operating_system,facts.os_version,facts.os_build?`Build ${facts.os_build}`:''].filter(Boolean).join(' · ') || (agent.platform==='win32'?'Windows · details collecting':agent.platform||pendingFact);
+      const deviceRows=[['Computer',[facts.computer_manufacturer,facts.computer_model].filter(Boolean).join(' ')||agent.host_name||'Shop laptop'],['Operating system',operatingSystem],['Processor',facts.processor||pendingFact],['CPU layout',cpuSummary||pendingFact],['Memory',facts.total_memory_gb?`${facts.free_memory_gb??'—'} GB free of ${facts.total_memory_gb} GB`:pendingFact],['Storage volumes',volumeSummary],['Physical disks',diskFacts.length?diskFacts.map(item=>[item.model,item.size_gb?`${item.size_gb} GB`:null].filter(Boolean).join(' · ')).join(' | '):pendingFact],['Architecture',facts.architecture||pendingFact],['BIOS',[facts.bios_manufacturer,facts.bios_version].filter(Boolean).join(' · ')||pendingFact],['Mainboard',[facts.baseboard_manufacturer,facts.baseboard_product].filter(Boolean).join(' · ')||pendingFact],['PowerShell',facts.powershell_version?`${facts.powershell_version} · ${facts.powershell_edition||'edition unknown'}`:pendingFact],['Print Spooler',facts.print_spooler_status||pendingFact],['Network adapters',networkSummary],['Windows print queues',`${facts.windows_printer_queue_count??detected.length} installed · ${facts.physical_printer_queue_count??'—'} physical`],['PnP hardware candidates',`${facts.printer_hardware_device_count??'—'} detected by Windows`],['Full diagnostics',diagnosticsState==='complete'?'Complete':diagnosticsState==='collecting'?'Collecting in background':diagnosticsState==='partial'?'Partial · check connector log':'Starting shortly']];
       const drivers=asList(facts.installed_printer_drivers);
       const pnpDevices=asList(facts.printer_pnp_devices);
       const printerHardware=asList(facts.printer_hardware_devices);
       const usbDevices=asList(facts.related_usb_printer_devices);
       const networkFacts=asList(facts.network_ip_configuration);
       const printWarnings=asList(facts.recent_print_service_warnings);
+      const diagnosticsLabel=diagnosticsState==='complete'?'Complete':diagnosticsState==='partial'?'Needs review':diagnosticsState==='collecting'?'Collecting':online?'Starting soon':'Waiting';
+      const diagnosticsTrackClass=diagnosticsState==='collecting'?'is-collecting':diagnosticsState==='complete'?'is-complete':diagnosticsState==='partial'?'is-partial':'is-idle';
+      const diagnosticsTrackWidth=diagnosticsState==='complete'?100:diagnosticsState==='partial'?72:diagnosticsState==='collecting'?36:online?16:7;
       const diagnosticGroup=(title,items,render,empty='No details reported yet.')=>`<section class="pk-diagnostic-group"><b>${title}</b>${items.length?items.map(render).join(''):`<small class="pk-diagnostics-empty">${empty}</small>`}</section>`;
       const queueDiagnostics=detected.map(device=>{
         const yesNo=value=>value===null||typeof value==='undefined'?'Not reported':value?'Yes':'No';
@@ -1116,7 +1170,7 @@ function renderPrinters(){
         const alerts=[device.paperCondition==='low'?'Paper low':device.paperCondition==='out'?'Paper empty':'',device.consumableCondition==='low'?'Ink / toner low':device.consumableCondition==='out'?'Ink / toner empty':''].filter(Boolean);
         return `<div class="pk-detected-row"><span class="pk-device-icon">${iconHTML('i-printer')}</span><div class="pk-row-copy"><b>${esc(device.name)}</b><small>${esc([device.driverName,device.portName,device.status].filter(Boolean).join(' · ')||'Detected by operating system')}</small>${alerts.length?`<em>${esc(alerts.join(' · '))} · driver report</em>`:''}</div>${action}</div>`;
       }).join(''):'<div class="pk-empty-inline">'+(online?(printerHardware.length?'Windows sees possible printer hardware, but no Windows print queue is installed for it yet. Install the printer manufacturer driver, finish adding the printer in Windows, then tap Scan printers now again.':'No printer-like hardware or Windows print queue was found in the latest scan. Connect the printer by USB or shop Wi-Fi, install its official Windows driver, then tap Scan printers now again.'):'No successful live report has arrived yet. Keep the laptop connector open and check its connection message. Printer detection will appear here after the first accepted heartbeat.')+'</div>';
-      return `<article class="pk-computer-card"><div class="pk-computer-head"><span class="pk-device-icon pk-laptop-icon">${iconHTML('i-monitor')}</span><div class="pk-computer-title"><b>${esc(agent.host_name||'Shop laptop')}</b><small>${esc(agent.platform||'Computer')} · ${hasHeartbeat?`Connector ${esc(agent.agent_version||'version unknown')}`:'Connector version pending first check-in'}</small></div><span class="pk-state ${online?'is-online':setupFailed?'is-error':hasHeartbeat?'is-offline':'is-waiting'}"><i></i>${online?'ONLINE':setupFailed?'SETUP ERROR':hasHeartbeat?'OFFLINE':'SETUP PENDING'}</span></div><div class="pk-status-explain"><b>${statusLabel}</b><span>${online?'The laptop is checking in. Printer discovery is live.':setupFailed?`The connector ran but stopped with an error: ${esc(agent.last_error||'No error details were reported.')}. Fix the displayed issue and run the setup file again from Downloads; you do not need another phone approval.`:hasHeartbeat?`Last check-in: ${safeLastSeen(agent.last_seen_at)}. Open the connector on the laptop to reconnect.`:'The phone approval is saved, but PrintKiosk has not received a successful heartbeat from this laptop. The connector may be running while its connection is being rejected. Check the connector window for the detailed Supabase response, then use Repair / start connector if needed.'}</span></div><div class="pk-facts-grid">${deviceRows.map(([label,value])=>`<div><small>${label}</small><b>${esc(value)}</b></div>`).join('')}</div><div class="pk-section-line"><b>Printers found on this laptop</b><span>${online?detected.length:'—'} found</span></div><div class="pk-detected-list">${detectedHtml}${hardwareNotice}</div>${diagnosticsHtml}<div class="pk-card-actions">${online?`<button class="button button-secondary" type="button" data-agent-scan="${esc(agent.device_id)}">Scan printers now</button><button class="button button-secondary" type="button" data-agent-full-check="${esc(agent.device_id)}">Refresh full diagnostics</button><button class="button button-primary" type="button" data-station-customer-qr="${esc(agent.station_id)}">Create / show customer QR for this desk</button>`:`<button class="button button-secondary" type="button" disabled title="The laptop must report its first successful heartbeat before the customer QR is released.">Customer QR unlocks when laptop is online</button>`}${!adminPhone?`<button class="button button-secondary" type="button" data-agent-repair="${esc(agent.device_id)}">Update / repair connector on this laptop</button>`:''}<button class="button-danger" type="button" data-agent-revoke="${esc(agent.device_id)}">Remove laptop</button></div><p class="pk-caution">This QR stays with the shop desk. Customers can choose any currently connected, test-verified physical printer; changing printer hardware does not change the QR.</p></article>`;
+      return `<article class="pk-computer-card"><div class="pk-computer-head"><span class="pk-device-icon pk-laptop-icon">${iconHTML('i-monitor')}</span><div class="pk-computer-title"><b>${esc(agent.host_name||'Shop laptop')}</b><small>${esc(agent.platform==='win32'?'Windows':(agent.platform||'Computer'))} · ${hasHeartbeat?`Connector ${esc(agent.agent_version||'version unknown')}`:'Connector version pending first check-in'}</small></div><span class="pk-state ${online?'is-online':setupFailed?'is-error':hasHeartbeat?'is-offline':'is-waiting'}"><i></i>${online?'ONLINE':setupFailed?'SETUP ERROR':hasHeartbeat?'OFFLINE':'SETUP PENDING'}</span></div><div class="pk-status-explain"><b>${statusLabel}</b><span>${online?`The approved laptop is connected. ${relativeLastSeen(agent.last_seen_at)}. The admin phone checks for new laptop data automatically every 5 seconds.`:setupFailed?`The connector ran but stopped with an error: ${esc(agent.last_error||'No error details were reported.')}. Fix the displayed issue and run the setup file again from Downloads; you do not need another phone approval.`:hasHeartbeat?`Last check-in: ${safeLastSeen(agent.last_seen_at)}. Open the connector on the laptop to reconnect.`:'The phone approval is saved, but PrintKiosk has not received a successful heartbeat from this laptop. The connector may be running while its connection is being rejected. Check the connector window for the detailed Supabase response, then use Repair / start connector if needed.'}</span></div><div class="pk-live-report"><div class="pk-live-report-head"><span>HARDWARE & PRINTER DIAGNOSTICS</span><b class="${diagnosticsTrackClass}">${diagnosticsLabel}</b></div><div class="pk-live-report-track ${diagnosticsTrackClass}"><span style="width:${diagnosticsTrackWidth}%"></span></div><small>${online?(diagnosticsState==='complete'?'System inventory is complete. Printer discovery remains available for rescans.':diagnosticsState==='partial'?'The laptop is connected, but part of the inventory needs review. Check the connector log for details.':diagnosticsState==='collecting'?'Basic heartbeat accepted. The extended Windows inventory is collecting in the background.':'The laptop is online. Extended hardware checks are about to start.'):'The last accepted laptop report will appear here after the connector checks in.'}</small></div><div class="pk-facts-grid">${deviceRows.map(([label,value])=>`<div><small>${label}</small><b>${esc(value)}</b></div>`).join('')}</div><div class="pk-section-line"><b>Printers found on this laptop</b><span>${online?detected.length:'—'} found</span></div><div class="pk-detected-list">${detectedHtml}${hardwareNotice}</div>${diagnosticsHtml}<div class="pk-card-actions">${online?`<button class="button button-secondary" type="button" data-agent-scan="${esc(agent.device_id)}">Scan printers now</button><button class="button button-secondary" type="button" data-agent-full-check="${esc(agent.device_id)}">Refresh full diagnostics</button><button class="button button-primary" type="button" data-station-customer-qr="${esc(agent.station_id)}">Create / show customer QR for this desk</button>`:`<button class="button button-secondary" type="button" disabled title="The laptop must report its first successful heartbeat before the customer QR is released.">Customer QR unlocks when laptop is online</button>`}${!adminPhone?`<button class="button button-secondary" type="button" data-agent-repair="${esc(agent.device_id)}">Update / repair connector on this laptop</button>`:''}<button class="button-danger" type="button" data-agent-revoke="${esc(agent.device_id)}">Remove laptop</button></div><p class="pk-caution">This QR stays with the shop desk. Customers can choose any currently connected, test-verified physical printer; changing printer hardware does not change the QR.</p></article>`;
     }).join('');
     const noComputers=agents.length?'':`<div class="pk-first-connect"><div class="pk-first-connect-icon">01</div><div><span class="eyebrow">FIRST CONNECTION</span><h3>No laptop is paired with this shop yet.</h3><p>${adminPhone?'You are on the admin phone. Do not create a QR here. Open the same PrintKiosk website on the shop laptop; the laptop will create the pairing QR for you to scan.':'You are on a computer browser. Use the action below to create the pairing QR on this laptop. Your admin phone scans it using its camera.'}</p></div></div>`;
     const printerCards=printers.length?printers.map(printer=>{
@@ -1931,7 +1985,7 @@ function bindEvents() {
     if(event.target.closest('[data-mpesa-close]')){document.querySelector('#mpesa-request-modal')?.remove();return;}
     const mpesaStart=event.target.closest('[data-mpesa-start]'); if(mpesaStart){openMpesaRequestDialog(mpesaStart.dataset.mpesaStart);return;}
     const mpesaQuery=event.target.closest('[data-mpesa-query]'); if(mpesaQuery){void refreshMpesaPayment(mpesaQuery.dataset.mpesaQuery,mpesaQuery);return;}
-    if(event.target.closest('[data-customer-preview]')){const previewUrl=new URL('customer.html',location.href);previewUrl.searchParams.set('preview','1');window.open(previewUrl.toString(),'_blank','noopener');return;}
+    if(event.target.closest('[data-customer-preview]')){try{window.open(publicPageUrl('customer.html','preview','1'),'_blank','noopener,noreferrer');}catch(error){showToast(error.message||'Could not open the customer preview.','error');}return;}
     const stationQr=event.target.closest('[data-station-customer-qr]'); if(stationQr){void openStationCustomerQr(stationQr.dataset.stationCustomerQr);return;}
     const roleOverride=event.target.closest('[data-device-role]'); if(roleOverride){try{if(roleOverride.dataset.deviceRole==='auto')localStorage.removeItem('printkiosk-device-role');else localStorage.setItem('printkiosk-device-role',roleOverride.dataset.deviceRole);}catch{} renderCurrentRoute(); showToast(roleOverride.dataset.deviceRole==='auto'?'Automatic device detection restored.':roleOverride.dataset.deviceRole==='phone'?'This browser is now set to admin phone / scanner mode.':'This browser is now set to shop laptop / QR creator mode.','success'); return;}
     const repairAgent=event.target.closest('[data-agent-repair]'); if(repairAgent){downloadConnectorRepair(repairAgent.dataset.agentRepair);return;}
@@ -1950,6 +2004,7 @@ function bindEvents() {
     if(event.target.closest('[data-qr-download-svg]')){if(qrCard){const blob=new Blob([qrCard.svg],{type:'image/svg+xml;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=`PrintKiosk-${qrCard.kind}-QR.svg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}return;}
     if(event.target.closest('[data-qr-download-png]')){const button=event.target.closest('[data-qr-download-png]');if(qrCard){button.disabled=true;button.textContent='Preparing…';downloadQrPng(qrCard).then(()=>showToast('QR PNG downloaded. Keep the white border intact when printing.','success')).catch(error=>showToast(error.message||'Could not download PNG.','error')).finally(()=>{button.disabled=false;button.textContent='PNG';});}return;}
     if(event.target.closest('[data-qr-copy-link]')){if(qrCard){const copyText=async()=>{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(qrCard.url);return;}const field=document.createElement('textarea');field.value=qrCard.url;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw new Error('Clipboard access is not available.');};copyText().then(()=>showToast('Customer QR link copied.','success')).catch(error=>showToast(error.message||'Could not copy the link.','error'));}return;}
+    if(event.target.closest('[data-qr-open-link]')){if(qrCard){window.open(qrCard.url,'_blank','noopener,noreferrer');}return;}
     if(event.target.closest('[data-qr-print]')){document.body.classList.add('qr-printing');setTimeout(()=>window.print(),80);return;}
     const editorClose = event.target.closest('[data-editor-close]');
     if (editorClose) { document.querySelector('#resource-editor')?.remove(); return; }
@@ -2069,7 +2124,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10.3-full-printer-check', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10.4-live-report-qr', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);

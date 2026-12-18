@@ -1,11 +1,11 @@
-﻿param([switch]$Background, [string]$TestPrinter = '')
+param([switch]$Background, [string]$TestPrinter = '')
 $ErrorActionPreference = 'Stop'
 $script:BackgroundMode = [bool]$Background
 $script:LogPath = Join-Path $env:LOCALAPPDATA 'PrintKiosk\logs\connector.log'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ConfigPath = Join-Path $Root 'connection.json'
-$Version = 'r10.3-full-printer-check'
+$Version = 'r10.4-live-report-qr'
 $IntervalSeconds = 20
 $script:Printers = @()
 $script:LastHeartbeat = [DateTime]::MinValue
@@ -516,6 +516,12 @@ function Start-FullDiagnosticsCollection {
   $script:DiagnosticsJobStartedAt = Get-Date
   $script:DeviceFacts.diagnostics_status = 'collecting'
   $script:DeviceFacts.diagnostics_started_at = $script:DiagnosticsJobStartedAt.ToUniversalTime().ToString('o')
+  try {
+    Send-Report 'online'
+    Write-Info 'Extended diagnostics status accepted by Supabase · report marked collecting.'
+  } catch {
+    Write-Info ('Could not publish the collecting status yet: ' + $_.Exception.Message)
+  }
   Write-Info 'Extended Windows hardware, network, BIOS, storage, driver and PrintService diagnostics started in the background. Printer scans and remote printer tests will continue while this runs.'
 }
 function Complete-FullDiagnosticsCollection {
@@ -843,7 +849,32 @@ try {
   Write-Info 'Starting the secure PrintKiosk heartbeat and checking the shop printer queue...'
   Write-Info 'The connector keeps the pairing secret on this laptop and downloads customer PDFs only when an owner-approved job is queued.'
   Write-Info '------------------------------------------------------'
-  $script:DeviceFacts = @{ host_name=[string]$env:COMPUTERNAME; diagnostics_status='pending'; collection_source='Windows connector staged diagnostics' }
+  $quickOsVersion = [Environment]::OSVersion.Version
+  $quickArchitecture = if ([Environment]::Is64BitOperatingSystem) { '64-bit' } else { '32-bit' }
+  $quickProductName = ''
+  try { $quickProductName = [string](Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop).ProductName } catch { }
+  $script:DeviceFacts = @{
+    host_name = [string]$env:COMPUTERNAME
+    operating_system = if ($quickProductName) { $quickProductName } else { 'Windows' }
+    windows_product_name = $quickProductName
+    os_version = [string]$quickOsVersion.ToString()
+    os_build = [string]$quickOsVersion.Build
+    architecture = $quickArchitecture
+    powershell_version = [string]$PSVersionTable.PSVersion.ToString()
+    powershell_edition = [string]$PSVersionTable.PSEdition
+    diagnostics_status = 'collecting'
+    diagnostics_started_at = (Get-Date).ToUniversalTime().ToString('o')
+    collection_source = 'Windows connector · quick system identity; extended diagnostics continue in background'
+  }
+  # Report that the approved laptop is alive before any WMI, spooler or PnP scan.
+  # The empty queue list is an honest initial snapshot; the full queue inventory
+  # is sent by Refresh-Printers as soon as the separate scan completes.
+  try {
+    Send-Report 'online'
+    Write-Info ('INITIAL CONNECTOR HEARTBEAT ACCEPTED BY SUPABASE · {0}' -f (Get-Date).ToString('HH:mm:ss'))
+  } catch {
+    Write-Info ('Initial connectivity heartbeat failed: ' + $_.Exception.Message)
+  }
   Refresh-Printers -FullDiagnostics
   $physicalCount = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count
   if ($physicalCount -eq 0) {

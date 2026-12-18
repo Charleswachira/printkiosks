@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../supabase.js?v=pk-20261218-r10.3-full-printer-check';
+import { supabase, isSupabaseConfigured } from '../supabase.js?v=pk-20261218-r10.4-live-report-qr';
 
 // These names are confirmed from the live project's public schema on 9 Dec 2026.
 // Never infer or guess columns here; this service performs read-only HEAD checks only.

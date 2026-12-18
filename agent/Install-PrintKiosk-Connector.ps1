@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $Root = Join-Path $env:LOCALAPPDATA 'PrintKiosk'
 $Agent = Join-Path $Root 'PrintKiosk-Agent.ps1'
 $Config = Join-Path $Root 'connection.json'
@@ -85,7 +85,7 @@ while ((Get-Date) -lt $deadline -and -not $firstHeartbeatLine) {
         catch { $false }
       } else { $false }
     })
-    $firstHeartbeatLine = $freshLines | Where-Object { $_ -match 'PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted|Connection problem:' } | Select-Object -Last 1
+    $firstHeartbeatLine = $freshLines | Where-Object { $_ -match 'INITIAL CONNECTOR HEARTBEAT ACCEPTED BY SUPABASE|PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted|Connection problem:' } | Select-Object -Last 1
   }
   if (-not $firstHeartbeatLine) { Start-Sleep -Seconds 1 }
 }
@@ -105,7 +105,7 @@ if ($freshLines.Count -gt 0) {
 }
 if (-not $firstHeartbeatLine) {
   Write-Host 'No printer inventory acceptance or Supabase error was logged within 60 seconds. The connector may still be scanning; open the log and check for the next report line.' -ForegroundColor Yellow
-} elseif ($firstHeartbeatLine -match 'PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted') {
+} elseif ($firstHeartbeatLine -match 'INITIAL CONNECTOR HEARTBEAT ACCEPTED BY SUPABASE|PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted') {
   Write-Host 'The admin report was accepted by Supabase.' -ForegroundColor Green
 } else {
   Write-Host 'The first report was rejected. The exact response is shown above; do not create another pairing QR.' -ForegroundColor Yellow
