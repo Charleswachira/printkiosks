@@ -1,4 +1,4 @@
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10.1-fix1';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10.2-diagnostics';
 const $ = (selector) => document.querySelector(selector);
 const status = $('#approve-status');
 const params = new URLSearchParams(location.search);

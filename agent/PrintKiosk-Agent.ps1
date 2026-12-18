@@ -1,4 +1,4 @@
-param([switch]$Background, [string]$TestPrinter = '')
+﻿param([switch]$Background, [string]$TestPrinter = '')
 $ErrorActionPreference = 'Stop'
 $script:BackgroundMode = [bool]$Background
 $script:LogPath = Join-Path $env:LOCALAPPDATA 'PrintKiosk\logs\connector.log'
@@ -599,6 +599,7 @@ try {
   }
 } catch {
   $failureMessage = [string]$_.Exception.Message
+  Write-Info ('CONNECTOR STARTUP ERROR: ' + $failureMessage)
   Write-Host ''; Write-Host ('PRINTKIOSK CONNECTION ERROR: ' + $failureMessage) -ForegroundColor Red
   if ($script:Config -and $script:Config.deviceId -and $script:Config.agentSecret -and $script:Config.supabaseUrl) {
     try {

@@ -1,5 +1,5 @@
 /* PrintKiosk static-shell cache. Authenticated Supabase/API responses are never cached. */
-const BUILD = 'pk-20261218-r10.1-fix1';
+const BUILD = 'pk-20261218-r10.2-diagnostics';
 const CACHE_NAME = `printkiosk-shell-${BUILD}`;
 const V = `?v=${BUILD}`;
 const APP_SHELL = [
@@ -36,7 +36,8 @@ self.addEventListener('fetch', event => {
     const isCustomerPortal = cacheUrl.pathname.endsWith('/customer.html');
     event.respondWith(fetch(request).then(response => {
       if (response.ok && response.type === 'basic') {
-        caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, response.clone()));
+        const cacheCopy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, cacheCopy)).catch(() => {});
       }
       return response;
     }).catch(async () => {
@@ -54,7 +55,10 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    if (response.ok && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+    if (response.ok && response.type === 'basic') {
+      const cacheCopy = response.clone();
+      caches.open(CACHE_NAME).then(cache => cache.put(request, cacheCopy)).catch(() => {});
+    }
     return response;
   })));
 });

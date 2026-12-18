@@ -1,12 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10.1-fix1';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10.2-diagnostics';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261218-r10.1-fix1';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10.1-fix1';
-import { showToast } from './components/toast.js?v=pk-20261218-r10.1-fix1';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10.1-fix1';
-import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.1-fix1';
+} from './auth/auth-service.js?v=pk-20261218-r10.2-diagnostics';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10.2-diagnostics';
+import { showToast } from './components/toast.js?v=pk-20261218-r10.2-diagnostics';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10.2-diagnostics';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.2-diagnostics';
 
 const state = {
   user: null,
@@ -112,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10.1-fix1', location.href).href;
+  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10.2-diagnostics', location.href).href;
   const urlBytes = new TextEncoder().encode(scriptUrl);
   let binary = '';
   for (const byte of urlBytes) binary += String.fromCharCode(byte);
@@ -832,7 +832,7 @@ async function ensureBranchStation(location) {
   if(error) throw error;state.stations.unshift(data);return data;
 }
 function validTimestamp(value) { if (!value) return null; const time = Date.parse(value); return Number.isFinite(time) && time > 946684800000 ? new Date(time) : null; }
-function safeLastSeen(value) { const date=validTimestamp(value); return date ? formatDate(date.toISOString()) : 'Never connected'; }
+function safeLastSeen(value) { const date=validTimestamp(value); return date ? formatDate(date) : 'Never connected'; }
 function agentIsOnline(agent) { const date=validTimestamp(agent?.last_seen_at); if(!agent || agent.status!=='online' || !date) return false; const age=Date.now()-date.getTime(); return age<120000 && age>-300000; }
 function getStationAgent(stationId) {
   return state.agents.filter(a=>a.station_id===stationId).sort((a,b)=>(validTimestamp(b.last_seen_at)?.getTime()||0)-(validTimestamp(a.last_seen_at)?.getTime()||0))[0] || null;
@@ -1956,7 +1956,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10.1-fix1', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10.2-diagnostics', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);

@@ -59,6 +59,13 @@ QA RECORD
 ## R10.1 hotfix — Windows installer and desk-QR overview
 - Replaced a typographic apostrophe in the PowerShell installer. Windows PowerShell treats curly quotation marks as real string delimiters, which caused the reported unterminated-string parser error.
 - Rewrote the removal-script display line using an explicit variable and format string to avoid nested quote ambiguity.
-- Advanced the static asset/service-worker build identifier to `pk-20261218-r10.1-fix1` so the browser and installed PWA request the repaired connector script instead of a stale cached copy.
+- Advanced the static asset/service-worker build identifier to `pk-20261218-r10.2-diagnostics` so the browser and installed PWA request the repaired connector script instead of a stale cached copy.
 - Corrected the Overview setup checklist to detect the permanent shop-desk QR (`stations.customer_qr_token`) after a successful laptop heartbeat rather than checking legacy per-printer QR tokens.
 - The website's other dashboard routes were not rewritten in this hotfix. They still need a live signed-in browser acceptance test against the owner's session; no claim is made that this package alone resolves every reported page issue.
+
+
+## R10.2 diagnostics repair
+- Handles ISO date strings safely and prevents invalid last-seen values from crashing dashboard rendering.
+- Fixes service-worker response cloning before browser consumption.
+- Connector setup waits for and displays the first inventory / heartbeat result; startup errors are now written to the diagnostic log.
+- No business, printer, shop, station, or order records are reset or deleted.

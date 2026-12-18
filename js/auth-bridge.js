@@ -64,9 +64,9 @@
   async function authModules() {
     if (!clientPromise) {
       clientPromise = (async () => {
-        const sdk = await import('./supabase.js?v=pk-20261218-r10.1-fix1');
+        const sdk = await import('./supabase.js?v=pk-20261218-r10.2-diagnostics');
         await sdk.initializeSupabase();
-        const auth = await import('./auth/auth-service.js?v=pk-20261218-r10.1-fix1');
+        const auth = await import('./auth/auth-service.js?v=pk-20261218-r10.2-diagnostics');
         return auth;
       })().catch(error => { clientPromise = null; throw error; });
     }
