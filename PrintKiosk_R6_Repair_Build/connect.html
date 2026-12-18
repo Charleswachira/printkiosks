@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+
+<meta charset="utf-8">
+<script data-theme-bootstrap>
+  (() => {
+    try {
+      const saved = localStorage.getItem('printkiosk-theme');
+      document.documentElement.dataset.theme = saved === 'dark' || saved === 'light'
+        ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch (_) { document.documentElement.dataset.theme = 'light'; }
+  })();
+</script><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10243a"><title>Connect this laptop · PrintKiosk</title>
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="css/themes.css?v=pk-20261216-r6">
+<link rel="stylesheet" href="css/v4.css?v=pk-20261216-r6"><link rel="stylesheet" href="css/ux41.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux42.css?v=pk-20261216-r6"><link rel="stylesheet" href="css/ux43.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux44.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/ux45.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/rebuild.css?v=pk-20261216-r6">
+  <link rel="stylesheet" href="css/theme-system.css?v=pk-20261216-r6">
+</head>
+<body class="pair-page">
+<header class="pair-top"><a class="pair-brand" href="index.html#printers"><img src="assets/logo/printkiosk-mark.svg" alt=""><span>PrintKiosk</span></a><a class="pair-back-link" href="index.html#printers">← Back to Devices & QR</a><button class="theme-toggle-control" type="button" data-theme-toggle aria-label="Switch colour theme">Dark mode</button><span class="secure-label" id="device-role-label">SHOP LAPTOP · QR CREATOR</span></header>
+<main class="pair-main">
+  <section class="pair-intro"><span class="pair-eyebrow" id="pair-page-eyebrow">STEP 1 · START ON THE SHOP LAPTOP</span><h1 id="pair-page-heading">This laptop creates<br><em>the pairing QR.</em></h1><p id="pair-page-description">Keep this page open on the shop laptop. Your admin phone will scan the code using its Camera app, sign in and approve this computer. The phone never creates the QR.</p></section>
+  <section class="pair-card" id="pair-card">
+    <div class="pair-step-row"><span class="step-number">01</span><div><b id="device-role-heading">This browser is the shop laptop</b><small id="device-role-detail">Only this laptop screen creates the temporary QR. The admin phone scans it.</small></div></div>
+    <div class="pair-device-facts" id="browser-facts"><span class="fact-icon">▣</span><div><b>This computer</b><small id="browser-summary">Detecting browser and operating system…</small></div></div>
+    <div class="pair-qr-stage" id="pair-stage"><div class="qr-placeholder"><div class="qr-placeholder-mark">PK</div><b>Ready to connect?</b><small>Start pairing to create your secure QR code.</small></div></div>
+    <div class="pair-status" id="pair-status" role="status" aria-live="polite"><span class="status-dot"></span><span>Waiting to start</span></div>
+    <button class="pair-primary" id="start-pairing" type="button">Create pairing QR on this laptop <span>→</span></button>
+    <button class="pair-secondary" id="force-phone-mode" type="button">This is my admin phone · switch to scan / approve mode</button>
+    <button class="pair-secondary is-hidden" id="force-laptop-mode" type="button">This is actually the shop laptop · create pairing QR here</button>
+    <button class="pair-secondary is-hidden" id="download-kit" type="button">Download one-file laptop setup</button>
+    <button class="pair-secondary is-hidden" id="restart-pairing" type="button">Start again</button>
+    <div class="pair-instructions" id="pair-instructions"><b>Follow this order</b><ol><li>Start pairing on this laptop first.</li><li>Scan the QR with the admin phone and sign in.</li><li>Choose the business and shop, then approve this laptop.</li><li>Return to this laptop and download one setup file ending in <strong>.bat</strong>.</li><li>Double-click the file. No ZIP extraction or Node.js installation is needed.</li></ol></div>
+  </section>
+  <p class="pair-footnote">This temporary code pairs a staff laptop with your business. It is not the customer QR printed beside each printer. Customer QR labels are created separately after a physical printer is connected and verified.</p>
+</main>
+<script defer src="js/theme-controls.js?v=pk-20261216-r6"></script>
+<script src="js/qrcode.js?v=pk-20261216-r6"></script><script type="module" src="js/pair-connect.js?v=pk-20261216-r6"></script>
+</body></html>

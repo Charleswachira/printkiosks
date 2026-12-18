@@ -1,0 +1,60 @@
+PRINTKIOSK — R6 REPAIR BUILD
+
+PACKAGE LAYOUT
+- This ZIP is flat. index.html is directly at the ZIP root.
+- Extract it and upload the CONTENTS directly to the root of the existing Netlify site.
+- Do not create a nested PrintKiosk/PrintKiosk folder.
+
+PUBLISH TO THE EXISTING SITE
+1. Extract the ZIP.
+2. Deploy the contents to https://peppy-strudel-fc2431.netlify.app using your existing Netlify site.
+3. Do not create a new Netlify site or change the Supabase project.
+4. Close old PrintKiosk tabs and reopen the deployed site so the new service-worker build is installed.
+
+THEME
+- The same saved light/dark preference is shared by the dashboard, customer portal, laptop pairing page and phone approval page.
+- Theme choice is stored in this browser. Set it separately on the shop laptop and admin phone if you want both devices to use the same appearance.
+
+DEVICE ROLES — KEEP THESE TWO DEVICES DISTINCT
+SHOP LAPTOP (the computer physically connected to the printer)
+- Open PrintKiosk → Devices & QR on the shop laptop.
+- Choose the correct shop and create the temporary staff-pairing QR on this laptop.
+- After the admin phone approves it, return to the laptop and download/run the one-file Windows connector.
+- Keep the connector window running while the shop is operating.
+
+ADMIN PHONE (the owner's/manager's phone)
+- Open the Camera app on the admin phone and scan the temporary QR displayed on the shop laptop.
+- Sign in, verify the laptop name, select the correct business and shop, then approve it.
+- The admin phone does not create the laptop-pairing QR. It is the scanner and approver.
+- If a device was detected incorrectly, use the explicit role-switch control on that device.
+
+THERE ARE THREE DIFFERENT QR TYPES
+1. Staff laptop-pairing QR: temporary, displayed on the shop laptop, scanned by the admin phone, expires after five minutes. Never give this code to a customer.
+2. Customer printer QR: permanent, unique to one physical printer. It opens the customer PDF order page pre-addressed to that exact printer. A pending label is staff-only until the laptop is online, the correct Windows printer queue is linked and a test page has physically printed.
+3. Order-tracking QR: private to one order. Give this to the customer as their tracking ticket after the upload is confirmed.
+
+PRINTER SETUP AND CUSTOMER EXPERIENCE
+1. Install the manufacturer's Windows driver and confirm the physical printer appears in Settings → Bluetooth & devices → Printers & scanners.
+2. Pair the shop laptop with the admin phone as described above.
+3. In PrintKiosk, link the exact physical Windows queue to its printer record.
+4. Send a test page and physically confirm that the correct printer produced paper. Only then confirm the test in PrintKiosk.
+5. Open that printer's customer QR card and print the permanent label. Attach it beside the matching physical printer. Virtual queues (Fax, XPS, Print to PDF) are blocked.
+6. A customer scans the label, identifies the destination shop/printer, enters their details, uploads a PDF, chooses print options and reviews the order before submitting.
+7. The customer receives a private tracking ticket after the upload is confirmed. Staff inspect the file, agree the final amount, confirm payment and send the job. Staff confirm physical output before marking it completed.
+
+SUPABASE
+- Existing project: ptkstyazbtzjqfcglunu. Do not reset it and do not create duplicate businesses.
+- No existing customer files, businesses, shops, printers or jobs are intentionally deleted by the two included additive migrations.
+- Never place a Supabase service-role/secret key in browser files.
+- Run `DEPLOY-PRINTKIOSK-SUPABASE.ps1` from Windows PowerShell only after reviewing `SUPABASE-DARAJA-SETUP.md`. It requires Supabase CLI access and, depending on your CLI login, your Personal Access Token and database password.
+- The deployment script applies the M-Pesa attempt ledger and printer QR-token migrations, then stores Daraja credentials as Supabase Edge Function secrets and deploys the three payment functions.
+
+DARAJA CONFIGURATION
+- Daraja is not one value. The helper asks for the Consumer Key, Consumer Secret, business shortcode, Lipa na M-Pesa Passkey, Sandbox/Production environment and Paybill/Till transaction type.
+- Keep these values in Supabase Edge Function secrets; do not paste them into the website or send them in chat.
+- Test in Safaricom Sandbox first. Production credentials and Safaricom approval are required before real customer payments.
+
+IMPORTANT LIMITS
+- This is not yet a production-certified build. A live browser visual test, live Supabase/RLS/RPC integration test, physical printer test and Safaricom Sandbox transaction have not been performed in this workspace. The Edge Function TypeScript was inspected but not Deno type-checked here.
+- The original database schema migrations were not included in the uploaded ZIP. The package deliberately does not replace the existing business/order schema or invent missing database procedures.
+- Confirm that the existing RPCs, private `print-job-files` bucket and its Storage policies match the customer workflow before opening customer orders to the public.

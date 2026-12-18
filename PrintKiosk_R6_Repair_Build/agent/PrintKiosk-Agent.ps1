@@ -1,0 +1,469 @@
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ConfigPath = Join-Path $Root 'connection.json'
+$Version = 'stable'
+$IntervalSeconds = 20
+$script:Printers = @()
+$script:LastHeartbeat = [DateTime]::MinValue
+$script:LastAttempt = [DateTime]::MinValue
+$script:DeviceFacts = @{}
+
+function Write-Info([string]$Message) { Write-Host $Message }
+function Get-SecretHash {
+  $bytes = [Text.Encoding]::UTF8.GetBytes([string]$script:Config.agentSecret)
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { return ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant() }
+  finally { $sha.Dispose() }
+}
+function Get-DeviceFacts {
+  $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue
+  $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction SilentlyContinue
+  $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+  $drive = $env:SystemDrive
+  $disk = if ($drive) { Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='$drive'") -ErrorAction SilentlyContinue | Select-Object -First 1 } else { $null }
+  $totalRam = if ($computer) { [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1) } else { $null }
+  $freeRam = if ($os) { [math]::Round(([double]$os.FreePhysicalMemory * 1KB / 1GB), 1) } else { $null }
+  $uptime = if ($os) { [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1) } else { $null }
+  $spooler = Get-Service -Name Spooler -ErrorAction SilentlyContinue
+  $windowsProduct = ''
+  try { $windowsProduct = [string](Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop).ProductName } catch { }
+  $network = @()
+  try {
+    $network = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 6 | ForEach-Object {
+      [pscustomobject]@{
+        name = [string]$_.Name
+        description = [string]$_.InterfaceDescription
+        status = [string]$_.Status
+        link_speed = [string]$_.LinkSpeed
+        interface_type = [string]$_.MediaType
+      }
+    })
+  } catch { }
+  return @{
+    host_name = [string]$env:COMPUTERNAME
+    computer_manufacturer = [string]$computer.Manufacturer
+    computer_model = [string]$computer.Model
+    operating_system = [string]$os.Caption
+    windows_product_name = $windowsProduct
+    os_version = [string]$os.Version
+    os_build = [string]$os.BuildNumber
+    architecture = [string]$os.OSArchitecture
+    powershell_version = [string]$PSVersionTable.PSVersion.ToString()
+    powershell_edition = [string]$PSVersionTable.PSEdition
+    processor = [string]$cpu.Name
+    cpu_cores = if ($cpu) { [int]$cpu.NumberOfCores } else { $null }
+    logical_processors = if ($cpu) { [int]$cpu.NumberOfLogicalProcessors } else { $null }
+    processor_architecture = if ($cpu) { [int]$cpu.Architecture } else { $null }
+    total_memory_gb = $totalRam
+    free_memory_gb = $freeRam
+    system_drive = [string]$drive
+    system_drive_total_gb = if ($disk) { [math]::Round(([double]$disk.Size / 1GB), 1) } else { $null }
+    system_drive_free_gb = if ($disk) { [math]::Round(([double]$disk.FreeSpace / 1GB), 1) } else { $null }
+    uptime_hours = $uptime
+    print_spooler_status = if ($spooler) { [string]$spooler.Status } else { 'Not available' }
+    print_spooler_start_type = if ($spooler) { [string]$spooler.StartType } else { 'Not available' }
+    physical_network_adapters = $network
+    windows_printer_queue_count = [int]$script:Printers.Count
+    physical_printer_queue_count = [int](@($script:Printers | Where-Object { -not $_.isVirtual }).Count)
+    collected_at = (Get-Date).ToUniversalTime().ToString('o')
+    collection_source = 'Windows system, PowerShell, network adapter and printer inventory'
+  }
+}
+function Get-ErrorStateLabel([int]$State) {
+  switch ($State) {
+    2 { 'No error' }
+    3 { 'Low paper' }
+    4 { 'Out of paper' }
+    5 { 'Low toner / ink' }
+    6 { 'Out of toner / ink' }
+    7 { 'Cover or door open' }
+    8 { 'Paper jam' }
+    9 { 'Service requested' }
+    10 { 'Output bin full' }
+    11 { 'Paper problem' }
+    12 { 'Cannot print page' }
+    13 { 'User intervention required' }
+    default { 'Not reported by driver' }
+  }
+}
+function Get-InstalledPrinters {
+  $wmiRows = @()
+  try { $wmiRows = @(Get-CimInstance -ClassName Win32_Printer -ErrorAction Stop) } catch { }
+  $wmiByName = @{}
+  foreach ($row in $wmiRows) { $wmiByName[[string]$row.Name] = $row }
+  $rows = @()
+  try { $queues = @(Get-Printer -ErrorAction Stop) }
+  catch {
+    # Fallback for Windows editions where PrintManagement cmdlets are not available.
+    $queues = @($wmiRows | ForEach-Object { [pscustomobject]@{ Name=$_.Name; DriverName=$_.DriverName; PortName=$_.PortName; PrinterStatus=$_.PrinterStatus; WorkOffline=$_.WorkOffline; Shared=$_.Shared; Type='WMI' } })
+  }
+  foreach ($printer in $queues) {
+    $name = [string]$printer.Name
+    if (-not $name) { continue }
+    $wmi = $wmiByName[$name]
+    $driverName = [string]$printer.DriverName
+    $portName = [string]$printer.PortName
+    $virtualPattern = '(?i)(^|[^a-z0-9])(fax|onenote|xps document writer|microsoft print to pdf|pdf writer|document image writer|send to onenote|adobe pdf|snagit|cutepdf|bullzip|dopdf)([^a-z0-9]|$)'
+    $isVirtual = ($name -match $virtualPattern) -or ($driverName -match $virtualPattern) -or ($portName -match '(?i)^(SHRFAX:|PORTPROMPT:|NUL:|FILE:|XPSPORT:|PDF:)$')
+    $queueKind = if ($isVirtual) { 'virtual' } else { 'physical' }
+    $errorState = if ($wmi) { [int]$wmi.ExtendedDetectedErrorState } else { 0 }
+    $errorLabel = Get-ErrorStateLabel $errorState
+    $status = [string]$printer.PrinterStatus
+    if ($wmi -and $wmi.WorkOffline) { $status = 'Offline' }
+    if ($errorState -in @(4,6,7,8,9,10,11,12,13)) { $status = 'Error' }
+    $config = $null
+    try { $config = Get-PrintConfiguration -PrinterName $name -ErrorAction Stop } catch { }
+    $sizes = @()
+    if ($wmi -and $wmi.PrinterPaperNames) { $sizes = @($wmi.PrinterPaperNames | ForEach-Object { [string]$_ } | Where-Object { $_ }) }
+    if (-not $sizes.Count -and $config -and $config.PaperSize) { $sizes = @([string]$config.PaperSize) }
+    $capabilityCodes = if ($wmi -and $wmi.Capabilities) { @($wmi.Capabilities | ForEach-Object { [int]$_ }) } else { @() }
+    $capabilityDescriptions = if ($wmi -and $wmi.CapabilityDescriptions) { @($wmi.CapabilityDescriptions | ForEach-Object { [string]$_ }) } else { @() }
+    $supportsColor = if ($wmi -and ($capabilityCodes -contains 2 -or ($capabilityDescriptions -match 'Color Printing'))) { $true } elseif ($wmi -and $wmi.Capabilities) { $false } else { $null }
+    $supportsDuplex = if ($wmi -and ($capabilityCodes -contains 3 -or $capabilityCodes -contains 13 -or $capabilityCodes -contains 14 -or ($capabilityDescriptions -match 'Duplex|Two.?Sided'))) { $true } elseif ($wmi -and $wmi.Capabilities) { $false } else { $null }
+    $duplexMode = if ($config) { [string]$config.DuplexingMode } else { '' }
+    $shared = if ($null -ne $printer.Shared) { [bool]$printer.Shared } elseif ($wmi) { [bool]$wmi.Shared } else { $false }
+    $portInfo = $null
+    if ($portName) { try { $portInfo = Get-PrinterPort -Name $portName -ErrorAction Stop | Select-Object -First 1 } catch { } }
+    $driverInfo = $null
+    if ($driverName) { try { $driverInfo = Get-PrinterDriver -Name $driverName -ErrorAction Stop | Select-Object -First 1 } catch { } }
+    $rows += [pscustomobject]@{
+      name = $name
+      driverName = $driverName
+      driverVersion = if ($driverInfo -and $driverInfo.Version) { [string]$driverInfo.Version } else { '' }
+      portName = $portName
+      portMonitorName = if ($portInfo) { [string]$portInfo.PortMonitor } else { '' }
+      portDescription = if ($portInfo) { [string]$portInfo.Description } else { '' }
+      printerHostAddress = if ($portInfo) { [string]$portInfo.PrinterHostAddress } else { '' }
+      status = $status
+      workOffline = [bool]$printer.WorkOffline -or ($wmi -and [bool]$wmi.WorkOffline)
+      type = [string]$printer.Type
+      default = if ($wmi) { [bool]$wmi.Default } else { $false }
+      isShared = $shared
+      isLocal = -not $shared
+      isVirtual = [bool]$isVirtual
+      queueKind = $queueKind
+      customerPrintingAllowed = -not $isVirtual
+      supportsColor = $supportsColor
+      supportsDuplex = if ($null -eq $supportsDuplex) { $null } else { [bool]$supportsDuplex }
+      duplexMode = $duplexMode
+      paperSizeDefault = if ($config) { [string]$config.PaperSize } else { '' }
+      supportedPaperSizes = @($sizes | Select-Object -Unique)
+      errorState = $errorState
+      errorStateLabel = $errorLabel
+      errorDescription = if ($wmi) { [string]$wmi.ErrorDescription } else { '' }
+      paperCondition = if ($errorState -eq 3) { 'low' } elseif ($errorState -eq 4) { 'out' } else { 'not_reported' }
+      consumableCondition = if ($errorState -eq 5) { 'low' } elseif ($errorState -eq 6) { 'out' } else { 'not_reported' }
+      capabilitySource = if ($config -or $wmi) { 'Windows driver / WMI' } else { 'Windows queue only' }
+    }
+  }
+  return @($rows)
+}
+function Send-Report([string]$Status = 'online', [string]$LastError = '') {
+  $payload = @{
+    p_device_id = [string]$script:Config.deviceId
+    p_secret_hash = (Get-SecretHash)
+    p_host_name = [string]$env:COMPUTERNAME
+    p_platform = 'win32'
+    p_agent_version = $Version
+    p_installed_printers = @($script:Printers)
+    p_device_facts = $script:DeviceFacts
+    p_status = $Status
+    p_last_error = $(if ($LastError) { $LastError } else { $null })
+  }
+  $body = $payload | ConvertTo-Json -Depth 12 -Compress
+  $uri = ([string]$script:Config.supabaseUrl).TrimEnd('/') + '/rest/v1/rpc/report_printkiosk_agent_v4'
+  $anonKey = [string]$script:Config.supabaseAnonKey
+  $headers = @{
+    apikey = $anonKey
+    Authorization = ('Bearer ' + $anonKey)
+    Accept = 'application/json'
+  }
+  $script:LastAttempt = Get-Date
+  try {
+    Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body -TimeoutSec 20 | Out-Null
+    $script:LastHeartbeat = Get-Date
+  }
+  catch {
+    $statusCode = $null
+    $responseBody = ''
+    $response = $_.Exception.Response
+    if ($response) {
+      try { $statusCode = [int]$response.StatusCode } catch { }
+      try {
+        $stream = $response.GetResponseStream()
+        if ($stream) {
+          $reader = New-Object System.IO.StreamReader($stream)
+          try { $responseBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        }
+      } catch { }
+    }
+    $detail = ''
+    if ($responseBody) {
+      try {
+        $parsed = $responseBody | ConvertFrom-Json
+        $parts = @($parsed.message, $parsed.details, $parsed.hint, $parsed.code) | Where-Object { $_ }
+        $detail = ($parts -join ' | ')
+      } catch { $detail = $responseBody }
+    }
+    if (-not $detail) { $detail = $_.Exception.Message }
+    if ($detail.Length -gt 900) { $detail = $detail.Substring(0,900) }
+    if ($statusCode) { throw ('Supabase heartbeat HTTP {0}: {1}' -f $statusCode,$detail) }
+    throw ('Supabase heartbeat failed: ' + $detail)
+  }
+}
+function Show-Printers {
+  if (-not $script:Printers -or $script:Printers.Count -eq 0) { Write-Info 'No installed printers found. Connect a printer or install its driver, then type refresh.'; return }
+  Write-Info 'Printers detected by Windows:'
+  $physicalIndex = 0
+  foreach ($printer in $script:Printers) {
+    if ($printer.isVirtual) {
+      Write-Info ("  [BLOCKED VIRTUAL] {0} | {1} | {2}" -f $printer.name,$printer.driverName,$printer.portName)
+    } else {
+      $physicalIndex++
+      Write-Info ("  {0}. PHYSICAL CANDIDATE | {1} | {2} | {3} | {4}" -f $physicalIndex,$printer.name,$printer.driverName,$printer.portName,$printer.status)
+      if ($printer.errorStateLabel -and $printer.errorStateLabel -ne 'No error' -and $printer.errorStateLabel -ne 'Not reported by driver') { Write-Info ("     Device alert: {0}" -f $printer.errorStateLabel) }
+    }
+  }
+  if ($physicalIndex -eq 0) { Write-Info 'No physical Windows print queue is installed. Virtual queues cannot be tested or receive customer jobs.' }
+  else { Write-Info ("Use test 1 through test {0} for a physical test page. Virtual queues do not use a number." -f $physicalIndex) }
+}
+function Send-TestPage([int]$Number) {
+  $physicalPrinters = @($script:Printers | Where-Object { -not $_.isVirtual })
+  $index = $Number - 1
+  if ($index -lt 0 -or $index -ge $physicalPrinters.Count) { if ($physicalPrinters.Count -gt 0) { Write-Info ('Invalid physical printer number. Choose 1 to ' + $physicalPrinters.Count + ' from the PHYSICAL CANDIDATE list above.') } else { Write-Info 'Windows has not detected a physical printer queue yet. Install the Epson driver, then type refresh.' }; return }
+  $target = $physicalPrinters[$index]
+  $testText = @('PRINTKIOSK PRINTER CONNECTION TEST',('Shop: ' + [string]$script:Config.shopName),('Computer: ' + [string]$env:COMPUTERNAME),('Printer: ' + [string]$target.name),('Driver: ' + [string]$target.driverName),('Time: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')),'','If this page came out of the printer, the physical connection is verified.') -join [Environment]::NewLine
+  try { $testText | Out-Printer -Name ([string]$target.name) -ErrorAction Stop; Write-Info ("Windows accepted a test page for '{0}'. Confirm that paper physically came out." -f $target.name) }
+  catch { Write-Info ("Test print failed: {0}" -f $_.Exception.Message) }
+}
+function Refresh-Printers {
+  $script:LastAttempt = Get-Date
+  # Printer discovery is a local Windows operation. Always show its results even
+  # when Supabase is rejecting the heartbeat, so the operator can still test queues.
+  try {
+    $script:Printers = @(Get-InstalledPrinters)
+    $script:DeviceFacts = Get-DeviceFacts
+    Write-Info ("Windows printer scan complete · {0} queue(s) found" -f $script:Printers.Count)
+    Show-Printers
+  }
+  catch {
+    Write-Info ("Windows printer discovery problem: {0}" -f $_.Exception.Message)
+    return
+  }
+
+  try {
+    Send-Report 'online'
+    Write-Info ("Supabase heartbeat accepted · {0} Windows queue(s), {1} physical candidate(s) · last check {2}" -f $script:Printers.Count,(@($script:Printers | Where-Object { -not $_.isVirtual }).Count),(Get-Date).ToString('HH:mm:ss'))
+    Process-QueuedPrintJob
+  }
+  catch {
+    Write-Info ("Connection problem: {0}" -f $_.Exception.Message)
+  }
+}
+
+function Invoke-AgentRpc([string]$FunctionName, [hashtable]$Payload) {
+  $uri = ([string]$script:Config.supabaseUrl).TrimEnd('/') + '/rest/v1/rpc/' + $FunctionName
+  $anonKey = [string]$script:Config.supabaseAnonKey
+  $headers = @{ apikey=$anonKey; Authorization=('Bearer ' + $anonKey); Accept='application/json' }
+  $body = $Payload | ConvertTo-Json -Depth 12 -Compress
+  try {
+    return Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body -TimeoutSec 40
+  } catch {
+    $responseBody = ''
+    try {
+      $response = $_.Exception.Response
+      if ($response) {
+        $stream = $response.GetResponseStream()
+        if ($stream) { $reader = New-Object System.IO.StreamReader($stream); try { $responseBody = $reader.ReadToEnd() } finally { $reader.Dispose() } }
+      }
+    } catch { }
+    if ($responseBody) { throw ($FunctionName + ' rejected the connector request: ' + $responseBody) }
+    throw ($FunctionName + ' failed: ' + $_.Exception.Message)
+  }
+}
+function Get-SumatraPdfPath {
+  $toolsRoot = Join-Path $env:LOCALAPPDATA 'PrintKiosk\tools\SumatraPDF-3.6.1'
+  $exePath = Join-Path $toolsRoot 'SumatraPDF.exe'
+  if (Test-Path -LiteralPath $exePath) { return $exePath }
+  $is64 = [Environment]::Is64BitOperatingSystem
+  $isArm = [int]$script:DeviceFacts.processor_architecture -eq 12
+  if ($isArm) {
+    $url = 'https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-arm64.zip'
+    $expectedHash = 'f21091ca6741e4049b0ca375121708a7959803d39336f0468084808943667ffe'
+  } elseif ($is64) {
+    $url = 'https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-64.zip'
+    $expectedHash = '98b33a518d42986856d225064b0cd2d3643ecf78cbf84ab873d26cc51877a544'
+  } else {
+    $url = 'https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1.zip'
+    $expectedHash = '670e694a5c91633d28ab0df689b4dbf92021183cfe82270ae552cb617a0a07ed'
+  }
+  $parent = Split-Path -Parent $toolsRoot
+  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+  $archive = Join-Path $parent 'SumatraPDF-3.6.1-portable.zip'
+  $tempRoot = $toolsRoot + '.extracting'
+  Write-Info 'Preparing the PDF print engine (portable SumatraPDF 3.6.1, checksum verified)...'
+  Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing -TimeoutSec 90
+  $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actualHash -ne $expectedHash) { Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue; throw 'The PDF print engine download failed its SHA-256 integrity check. No customer document was printed.' }
+  if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
+  New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $tempRoot)
+  $foundExe = Get-ChildItem -LiteralPath $tempRoot -Filter 'SumatraPDF*.exe' -Recurse -File | Select-Object -First 1
+  if (-not $foundExe) { throw 'The verified PDF print engine archive did not contain a SumatraPDF executable.' }
+  if (Test-Path -LiteralPath $toolsRoot) { Remove-Item -LiteralPath $toolsRoot -Recurse -Force }
+  $finalExeInTemp = Join-Path $tempRoot 'SumatraPDF.exe'
+  if ($foundExe.FullName -ne $finalExeInTemp) { Move-Item -LiteralPath $foundExe.FullName -Destination $finalExeInTemp -Force }
+  Move-Item -LiteralPath $tempRoot -Destination $toolsRoot -Force
+  Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+  return $exePath
+}
+function Complete-QueuedPrintJob($Job, [string]$Result, [string]$ErrorText='') {
+  $payload = @{
+    p_device_id = [string]$script:Config.deviceId
+    p_secret_hash = (Get-SecretHash)
+    p_queue_id = [string]$Job.queue_id
+    p_claim_token = [string]$Job.claim_token
+    p_result = $Result
+    p_error = $(if ($ErrorText) { $ErrorText } else { $null })
+  }
+  return Invoke-AgentRpc 'complete_printkiosk_print_job' $payload
+}
+function Process-QueuedPrintJob {
+  $job = $null
+  $pdfPath = $null
+  try {
+    $job = Invoke-AgentRpc 'claim_printkiosk_print_job' @{
+      p_device_id = [string]$script:Config.deviceId
+      p_secret_hash = (Get-SecretHash)
+    }
+    if (-not $job -or -not $job.queue_id) { return }
+    Write-Info ("A paid customer order was assigned for '{0}'. Preparing a private PDF download..." -f $job.local_printer_name)
+    $printer = @($script:Printers | Where-Object { $_.name -ceq [string]$job.local_printer_name -and -not $_.isVirtual }) | Select-Object -First 1
+    if (-not $printer) { throw 'The exact mapped physical printer is not currently installed in Windows. The job will be marked failed; check the printer mapping before retrying.' }
+    $signed = [Uri][string]$job.signed_download_url
+    $supabaseHost = ([Uri][string]$script:Config.supabaseUrl).Host
+    if ($signed.Scheme -ne 'https' -or $signed.Host -ne $supabaseHost -or $signed.AbsolutePath -notmatch '^/storage/v1/object/sign/print-job-files/') {
+      throw 'The queued PDF URL did not match this PrintKiosk project private storage host. Download stopped for security.'
+    }
+    if ($signed.Query -notmatch 'token=') { throw 'The private PDF link is missing its temporary download token.' }
+    $jobsRoot = Join-Path $env:LOCALAPPDATA 'PrintKiosk\jobs'
+    if (-not (Test-Path -LiteralPath $jobsRoot)) { New-Item -ItemType Directory -Path $jobsRoot -Force | Out-Null }
+    $pdfPath = Join-Path $jobsRoot (([string]$job.job_id) + '.pdf')
+    if (Test-Path -LiteralPath $pdfPath) { Remove-Item -LiteralPath $pdfPath -Force }
+    Invoke-WebRequest -Uri ([string]$job.signed_download_url) -OutFile $pdfPath -UseBasicParsing -TimeoutSec 120
+    $file = Get-Item -LiteralPath $pdfPath
+    if ($file.Length -lt 5 -or $file.Length -gt 20MB) { throw 'The downloaded PDF is empty or exceeds the 20 MB shop upload limit.' }
+    $stream = [System.IO.File]::OpenRead($pdfPath)
+    try {
+      $headerBytes = New-Object byte[] 5
+      $read = $stream.Read($headerBytes,0,5)
+      $headerText = [Text.Encoding]::ASCII.GetString($headerBytes,0,$read)
+      if ($headerText -ne '%PDF-') { throw 'The private download is not a valid PDF. Printing was stopped.' }
+    } finally { $stream.Dispose() }
+    $sumatra = Get-SumatraPdfPath
+    $copies = [math]::Max(1,[math]::Min(50,[int]$job.copies))
+    $paper = [string]$job.paper_size
+    if ($paper -notmatch '^[A-Za-z0-9 .x-]{2,40}$') { throw 'The selected paper size contains unsupported characters. Ask staff to correct the printer settings.' }
+    $settings = @(("{0}x" -f $copies),'fit',("paper={0}" -f $paper))
+    if ([string]$job.color_mode -eq 'color') { $settings += 'color' } else { $settings += 'monochrome' }
+    if ([string]$job.sides -eq 'duplex') { $settings += 'duplexlong' } else { $settings += 'simplex' }
+    $settings += 'ignore-pdf-print-settings'
+    $settingsText = $settings -join ','
+    Write-Info ("Printing '{0}' · {1} copy/copies · {2} · {3} · {4}" -f $job.filename,$copies,$job.color_mode,$job.sides,$paper)
+    $printArgs = @('-print-to',[string]$job.local_printer_name,'-print-settings',$settingsText,'-silent',$pdfPath)
+    & $sumatra @printArgs
+    $exitCode = [int]$LASTEXITCODE
+    if ($exitCode -eq 0) {
+      Complete-QueuedPrintJob $job 'submitted' '' | Out-Null
+      Write-Info 'Windows accepted the PDF print task. Ask the attendant to check the physical pages before marking the order completed.'
+    } else {
+      $reason = switch ($exitCode) {
+        2 { 'The PDF could not be opened or is unsupported.' }
+        3 { 'The PDF document does not permit printing.' }
+        4 { 'The selected Windows printer does not exist.' }
+        5 { 'The Windows printer driver or device reported a print failure.' }
+        6 { 'Windows policy blocked this print operation.' }
+        default { 'The PDF print engine returned an unexpected error code ' + $exitCode + '.' }
+      }
+      Complete-QueuedPrintJob $job 'failed' $reason | Out-Null
+      Write-Info ('Customer print failed: ' + $reason)
+    }
+  } catch {
+    $message = [string]$_.Exception.Message
+    if ($message.Length -gt 650) { $message = $message.Substring(0,650) }
+    if ($job -and $job.queue_id) {
+      try { Complete-QueuedPrintJob $job 'failed' $message | Out-Null } catch { Write-Info ('Could not update the print task status: ' + $_.Exception.Message) }
+    }
+    Write-Info ('Customer print queue: ' + $message)
+  } finally {
+    if ($pdfPath -and (Test-Path -LiteralPath $pdfPath)) { Remove-Item -LiteralPath $pdfPath -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+try {
+  if (-not (Test-Path -LiteralPath $ConfigPath)) { throw 'connection.json is missing. Extract the complete PrintKiosk connector ZIP again.' }
+  $script:Config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  foreach ($field in @('supabaseUrl','supabaseAnonKey','deviceId','agentSecret','shopName')) { if (-not $script:Config.$field) { throw ("The setup is missing {0}. Download a fresh connector from PrintKiosk." -f $field) } }
+  if ([string]$script:Config.agentSecret.Length -lt 32) { throw 'The computer pairing key is incomplete. Download a fresh connector.' }
+  Clear-Host
+  Write-Info ('PRINTKIOSK ' + $Version + ' · LAPTOP CONNECTOR')
+  Write-Info 'This computer is securely linked to your shop.'
+  Write-Info ('Business: ' + [string]$script:Config.businessName)
+  Write-Info ('Shop: ' + [string]$script:Config.shopName)
+  Write-Info ('Computer: ' + [string]$env:COMPUTERNAME)
+  Write-Info 'Collecting computer capabilities and Windows printer details...'
+  Write-Info 'Starting the secure PrintKiosk heartbeat and checking the shop printer queue...'
+  Write-Info 'The connector keeps the pairing secret on this laptop and downloads customer PDFs only when an owner-approved job is queued.'
+  Write-Info '------------------------------------------------------'
+  Refresh-Printers
+  $physicalCount = @($script:Printers | Where-Object { -not $_.isVirtual }).Count
+  if ($physicalCount -eq 0) {
+    Write-Info 'No physical printer queue is installed yet. Virtual queues (Fax, XPS and Print to PDF) cannot receive customer jobs.'
+    Write-Info 'Install the official printer driver and add the USB or Wi-Fi Epson printer in Windows.'
+    try { Start-Process 'ms-settings:printers' -ErrorAction Stop } catch { Write-Info 'Open Windows Settings. Go to Bluetooth and devices, then Printers and scanners, and add your printer.' }
+    Write-Info 'When Windows finishes adding the printer, PrintKiosk will detect it automatically on the next check (about 20 seconds). You do not need to restart this connector.'
+  }
+  if (@($script:Printers | Where-Object { -not $_.isVirtual }).Count -gt 0) {
+    $choice = Read-Host ('Enter a physical printer number (1-' + $physicalCount + ') to send a test page now, or press Enter to skip')
+    if ($choice -match '^\d+$') { Send-TestPage ([int]$choice) } elseif ($choice.Trim()) { Write-Info ('Enter a number from 1 to ' + $script:Printers.Count + ', or press Enter to skip.') }
+  }
+  Write-Info ''
+  Write-Info 'Connector is running. Keep this window open while the shop is open.'
+  Write-Info 'Commands: list | refresh | test 1 | help | quit. Use physical printer numbers only; virtual Windows queues are blocked. Paid customer print jobs are checked after successful heartbeats.'
+  $buffer = ''
+  while ($true) {
+    if (((Get-Date) - $script:LastAttempt).TotalSeconds -ge $IntervalSeconds) { Refresh-Printers }
+    if ([Console]::KeyAvailable) {
+      $key = [Console]::ReadKey($true)
+      if ($key.Key -eq [ConsoleKey]::Enter) {
+        Write-Host ''; $command = $buffer.Trim(); $buffer = ''
+        if ($command -match '^(q|quit|exit)$') { break }
+        elseif ($command -match '^(l|list)$') { try { $script:Printers = @(Get-InstalledPrinters); Show-Printers } catch { Write-Info $_.Exception.Message } }
+        elseif ($command -match '^(r|refresh)$') { Refresh-Printers }
+        elseif ($command -match '^(t|test)\s+(\d+)$') { Send-TestPage ([int]$Matches[2]) }
+        elseif ($command -match '^(help|\?)$') { Write-Info 'list = show detected printers · refresh = check now · test 1 = send a test page · quit = close connector' }
+        elseif ($command) { Write-Info 'Command not recognised. Type help.' }
+      } elseif ($key.Key -eq [ConsoleKey]::Backspace) {
+        if ($buffer.Length -gt 0) { $buffer = $buffer.Substring(0,$buffer.Length-1); Write-Host -NoNewline "`b `b" }
+      } elseif (-not [char]::IsControl($key.KeyChar)) { $buffer += $key.KeyChar; Write-Host -NoNewline $key.KeyChar }
+    }
+    Start-Sleep -Milliseconds 150
+  }
+  try { Send-Report 'offline' } catch { }
+  Write-Info 'Computer connection closed.'
+} catch {
+  $failureMessage = [string]$_.Exception.Message
+  Write-Host ''; Write-Host ('PRINTKIOSK CONNECTION ERROR: ' + $failureMessage) -ForegroundColor Red
+  if ($script:Config -and $script:Config.deviceId -and $script:Config.agentSecret -and $script:Config.supabaseUrl) {
+    try {
+      Send-Report 'error' $failureMessage
+      Write-Host 'The dashboard has been updated: this laptop reported a setup error.' -ForegroundColor Yellow
+    } catch {
+      Write-Host 'The error could not be sent to the dashboard. Check the laptop internet connection.' -ForegroundColor Yellow
+    }
+  }
+  Write-Host 'Check the internet connection and the Windows printer settings.'
+  Read-Host 'Press Enter to close'; exit 1
+}

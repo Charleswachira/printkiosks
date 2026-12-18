@@ -1,0 +1,105 @@
+/* PrintKiosk 3.0.0 — workspace layout, device readiness, station QR and print cards. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+html, body { width: 100%; min-width: 320px; margin: 0; overflow-x: clip; }
+#app-view { width: 100%; min-height: 100dvh; }
+#app-view .workspace-area { width: calc(100% - 254px); min-width: 0; }
+#app-view .page-content { display: grid; align-content: start; gap: 16px; min-width: 0; }
+#app-view .page-heading { margin: 0 0 2px; min-width: 0; }
+#app-view .page-heading > div:first-child { min-width: 0; }
+#app-view .page-heading p { overflow-wrap: anywhere; }
+#app-view .metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#app-view .panel { min-width: 0; overflow: hidden; }
+#app-view .panel-body { min-width: 0; }
+#app-view .record-card, #app-view .team-member { min-width: 0; }
+#app-view .record-card > div:first-child { flex: 1 1 220px; }
+#app-view .resource-actions, #app-view .team-member-controls { min-width: 0; }
+#app-view .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+#app-view table { min-width: 620px; }
+#app-view input, #app-view select, #app-view button { max-width: 100%; }
+#app-view .operation-form { min-width: 0; }
+#app-view .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#app-view .notice { overflow-wrap: anywhere; }
+#app-view .audit-item { min-width: 0; }
+#app-view .app-footer { margin-top: auto; }
+button:disabled { cursor: not-allowed; }
+@media (max-width: 1100px) {
+  #app-view .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  #app-view .workspace-area { width: 100%; margin-left: 0; }
+  #app-view .page-content { gap: 13px; }
+  #app-view .sidebar { width: min(290px, 86vw); }
+}
+@media (max-width: 680px) {
+  #app-view .form-grid { grid-template-columns: 1fr; }
+  #app-view .page-heading { align-items: flex-start; flex-direction: column; }
+  #app-view .page-heading-actions { width: 100%; }
+  #app-view .page-heading-actions .button { width: 100%; }
+  #app-view .record-card { align-items: stretch; flex-direction: column; }
+  #app-view .resource-actions { justify-content: stretch; }
+  #app-view .resource-actions > * { flex: 1 1 auto; }
+  #app-view .team-member { align-items: stretch; flex-direction: column; }
+  #app-view .team-member-controls { display: grid; grid-template-columns: 1fr; }
+  #app-view .team-member-controls select, #app-view .team-member-controls button { width: 100%; max-width: none; }
+  #app-view .quick-actions { grid-template-columns: 1fr; }
+  #app-view .app-footer { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 390px) {
+  #app-view .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app-view .metric-card { padding: 12px 10px; }
+  #app-view .page-content { padding-inline: 12px; }
+}
+
+
+/* Station / printer infrastructure */
+.station-card, .printer-card { gap: 14px; }
+.station-card > div:first-child, .printer-card > div:first-child { min-width: 0; }
+.connection-success { display: block; margin-top: 8px; color: #16845b; font-weight: 650; }
+.form-hint { display: block; margin-top: 8px; color: var(--muted, #667085); line-height: 1.5; }
+.agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.agent-card { min-width: 0; padding: 16px; border: 1px solid var(--border, #e5e9f0); border-radius: 14px; background: var(--surface, #fff); }
+.agent-card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.agent-card-head > div { display: grid; gap: 4px; min-width: 0; }
+.agent-card-head small, .agent-meta { color: var(--muted, #667085); overflow-wrap: anywhere; }
+.connection-state { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; font-weight: 700; }
+.connection-state i { width: 8px; height: 8px; border-radius: 50%; background: #d97706; }
+.connection-state.is-online i { background: #16a36a; box-shadow: 0 0 0 3px rgba(22,163,106,.12); }
+.agent-printer-list { display: grid; gap: 8px; margin: 12px 0; }
+.agent-printer-list > div { min-width: 0; padding: 9px 11px; background: var(--surface-muted, #f5f7fa); border-radius: 9px; overflow-wrap: anywhere; }
+.agent-printer-list small { display: block; margin-top: 3px; color: var(--muted, #667085); }
+.printer-map-label { display: grid; gap: 7px; margin-top: 12px; max-width: 440px; }
+.connection-steps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.connection-steps > div { min-width: 0; padding: 14px; border: 1px solid var(--border, #e5e9f0); border-radius: 12px; }
+.connection-steps p { margin: 7px 0 0; color: var(--muted, #667085); line-height: 1.55; }
+.job-actions { display: grid; gap: 7px; min-width: 150px; }
+
+/* QR dialog is a real printable counter card, not a decorative QR preview. */
+.qr-modal { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 18px; background: rgba(10,18,31,.68); overflow-y: auto; }
+.qr-dialog { position: relative; width: min(100%, 500px); max-height: calc(100dvh - 36px); overflow-y: auto; padding: 18px; border-radius: 18px; background: #fff; color: #132238; box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+.qr-close { position: absolute; top: 10px; right: 12px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: #edf1f5; color: #142235; font-size: 26px; line-height: 1; cursor: pointer; }
+.qr-print-card { display: grid; justify-items: center; text-align: center; gap: 9px; padding: 16px 12px; border: 2px dashed #d4dce5; border-radius: 14px; }
+.qr-brand { font-size: 12px; letter-spacing: .2em; font-weight: 850; color: #41617d; }
+.qr-print-card h2 { margin: 0; color: #11243b; font-size: 26px; }
+.qr-print-card p { max-width: 320px; margin: 0; color: #596b7d; }
+.qr-symbol { display: grid; place-items: center; width: min(68vw, 270px); aspect-ratio: 1; padding: 9px; background: #fff; }
+.qr-symbol svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.qr-print-card > strong { font-size: 13px; letter-spacing: .06em; color: #152f4b; }
+.qr-print-card > small { max-width: 100%; overflow-wrap: anywhere; color: #66788b; font-size: 10px; }
+.qr-foot { color: #758498; font-size: 11px; }
+.qr-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.qr-actions .button { min-width: 130px; }
+@media (max-width: 680px) {
+  .agent-grid, .connection-steps { grid-template-columns: 1fr; }
+  .agent-card-head { flex-direction: column; }
+  .connection-state { align-self: flex-start; }
+}
+@media print {
+  body.qr-printing * { visibility: hidden !important; }
+  body.qr-printing #printkiosk-qr-modal, body.qr-printing #printkiosk-qr-modal * { visibility: visible !important; }
+  body.qr-printing #printkiosk-qr-modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 0; background: #fff; }
+  body.qr-printing .qr-dialog { width: 100%; max-height: none; overflow: visible; box-shadow: none; border: 0; }
+  body.qr-printing .qr-close, body.qr-printing .qr-actions { display: none !important; }
+  body.qr-printing .qr-print-card { width: 85mm; min-height: 100mm; margin: 0 auto; border: 1px solid #c5ced8; }
+  body.qr-printing .qr-symbol { width: 62mm; height: 62mm; }
+}
