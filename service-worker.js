@@ -1,5 +1,5 @@
 /* PrintKiosk static-shell cache. Authenticated Supabase/API responses are never cached. */
-const BUILD = 'pk-20261216-r7';
+const BUILD = 'pk-20261218-r7fix1';
 const CACHE_NAME = `printkiosk-shell-${BUILD}`;
 const V = `?v=${BUILD}`;
 const APP_SHELL = [

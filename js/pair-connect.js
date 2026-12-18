@@ -1,6 +1,6 @@
-import { APP_CONFIG } from './config.js?v=pk-20261216-r7';
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261216-r7';
-import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261216-r7';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r7fix1';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r7fix1';
+import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r7fix1';
 
 const $ = selector => document.querySelector(selector);
 const startButton = $('#start-pairing');
@@ -115,7 +115,7 @@ async function buildOneFileInstaller(approval) {
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   let response;
   try {
-    response = await fetch(`./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r7`, {
+    response = await fetch(`./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r7fix1`, {
       cache: 'no-store',
       signal: controller.signal
     });
@@ -134,7 +134,7 @@ async function buildOneFileInstaller(approval) {
 
   const config = {
     app: 'PrintKiosk',
-    appVersion: 'pk-20261216-r7',
+    appVersion: 'pk-20261218-r7fix1',
     supabaseUrl: APP_CONFIG.supabaseUrl,
     supabaseAnonKey: APP_CONFIG.supabaseKey,
     deviceId: pairing.deviceId,
@@ -217,7 +217,7 @@ async function prepareAndDownload({ userInitiated = false } = {}) {
     downloadButton.disabled = false;
     downloadButton.textContent = 'Retry setup download';
     setStatus(`${error.message || 'The setup file could not be prepared.'} Phone approval is saved; press Retry setup download.`, 'error');
-    $('#pair-instructions').innerHTML = '<b>Your laptop is already approved</b><p>The setup file did not finish downloading. Press <strong>Retry setup download</strong> below. Do not restart pairing and do not scan a new QR.</p><ol><li>Check that the laptop is online.</li><li>Press Retry setup download.</li><li>After it downloads, open Downloads and double-click the .bat file.</li></ol><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; keep the connector window open on this laptop.</p>`;
+    $('#pair-instructions').innerHTML = `<b>Your laptop is already approved</b><p>The setup file did not finish downloading. Press <strong>Retry setup download</strong> below. Do not restart pairing and do not scan a new QR.</p><ol><li>Check that the laptop is online.</li><li>Press Retry setup download.</li><li>After it downloads, open Downloads and double-click the .bat file.</li></ol><a class="pair-return-button" href="index.html#printers">← Return to PrintKiosk · Devices & QR</a><p class="pair-return-hint">The admin phone has completed approval. You may now return to the dashboard; keep the connector window open on this laptop.</p>`;
   } finally {
     downloadBusy = false;
   }

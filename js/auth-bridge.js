@@ -64,9 +64,9 @@
   async function authModules() {
     if (!clientPromise) {
       clientPromise = (async () => {
-        const sdk = await import('./supabase.js?v=pk-20261216-r7');
+        const sdk = await import('./supabase.js?v=pk-20261218-r7fix1');
         await sdk.initializeSupabase();
-        const auth = await import('./auth/auth-service.js?v=pk-20261216-r7');
+        const auth = await import('./auth/auth-service.js?v=pk-20261218-r7fix1');
         return auth;
       })().catch(error => { clientPromise = null; throw error; });
     }
@@ -179,7 +179,19 @@
     if (window.__PRINTKIOSK_APP_BOOTED__) return;
     const warning = $('config-warning');
     if (warning) {
-      warning.textContent = `Application startup error: ${event.message || 'A required script could not load.'}`;
+      const sourcePath = event.filename ? event.filename.split('/').slice(-2).join('/') : '';
+      const sourceLine = Number(event.lineno || 0);
+      const locationHint = sourcePath ? ` (${sourcePath}${sourceLine ? `:${sourceLine}` : ''})` : '';
+      warning.textContent = `Application startup error: ${event.message || 'A required script could not load.'}${locationHint}`;
+      warning.classList.remove('is-hidden');
+    }
+  });
+  window.addEventListener('unhandledrejection', event => {
+    if (window.__PRINTKIOSK_APP_BOOTED__) return;
+    const warning = $('config-warning');
+    if (warning) {
+      const reason = event.reason?.message || String(event.reason || 'A required startup task failed.');
+      warning.textContent = `Application startup error: ${reason}`;
       warning.classList.remove('is-hidden');
     }
   });

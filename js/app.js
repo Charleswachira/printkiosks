@@ -1,12 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261216-r7';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r7fix1';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261216-r7';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261216-r7';
-import { showToast } from './components/toast.js?v=pk-20261216-r7';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261216-r7';
-import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261216-r7';
+} from './auth/auth-service.js?v=pk-20261218-r7fix1';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r7fix1';
+import { showToast } from './components/toast.js?v=pk-20261218-r7fix1';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r7fix1';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r7fix1';
 
 const state = {
   user: null,
@@ -112,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261216-r7', location.href).href;
+  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r7fix1', location.href).href;
   const urlBytes = new TextEncoder().encode(scriptUrl);
   let binary = '';
   for (const byte of urlBytes) binary += String.fromCharCode(byte);
@@ -1767,7 +1767,7 @@ async function updateJobStatus(id,status,select) {
 }
 
 const QUICK_COMMANDS = [
-  ['dashboard','Overview','See today's shop activity'],['printers','Devices & QR','Connect laptops and manage printer QR labels'],
+  ['dashboard','Overview',"See today's shop activity"],['printers','Devices & QR','Connect laptops and manage printer QR labels'],
   ['jobs','Print orders','Review customer PDFs and dispatch work'],['businesses','Business profile','Manage your business and shops'],
   ['pricing','Prices','Change customer print rates'],['performance','Performance','Review stock and printer costs'],
   ['team','Team access','Manage staff permissions'],['payments','Payments','Review M-Pesa attempts and receipts'],
@@ -1955,7 +1955,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261216-r7', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r7fix1', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);
