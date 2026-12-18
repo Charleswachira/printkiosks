@@ -32,3 +32,24 @@ NOT CLAIMED AS TESTED HERE
 
 PRIVACY NOTE
 - Authorized business users can view laptop diagnostics. The connector reports private LAN IPv4 addresses, gateways and DNS configuration, device/driver inventory and hardware identifiers where Windows exposes them. It does not upload document names or full PrintService event messages; queue telemetry is limited to job metadata. Only install the connector on a device the business owns or is authorized to manage.
+
+
+## Live Supabase deployment verification — 18 December 2026
+
+- Applied `202612180001_shop_desk_customer_qr` to the existing project `ptkstyazbtzjqfcglunu` using the Supabase migration operation. The migration history now contains the applied entry (recorded version `20261218133241`).
+- Verified both existing shop stations now have non-null, distinct `customer_qr_token` values (2/2). Existing station and printer records were retained.
+- Called `resolve_printkiosk_station` for both existing desk tokens. Both return the correct desk identity and an empty `printer_tokens` array while there are no currently online, mapped, physically test-verified printers.
+- Verified the resolver has exactly one function definition, uses an empty fixed `search_path`, and is executable by `anon` and `authenticated` for the public customer QR flow. Its SECURITY DEFINER status is intentional because it must safely inspect private routing data while exposing only eligible public route tokens.
+- Supabase security checks still report pre-existing SECURITY DEFINER exposure warnings on multiple other RPCs and leaked-password protection disabled. Those unrelated functions/settings were not modified because changing their grants without reviewing every client call could break pairing, printing, tracking or payments.
+
+## Still requires owner-device acceptance testing
+
+Live database migration and resolver checks are complete. The live GitHub Pages deployment, Google OAuth, Daraja sandbox transaction, Windows connector execution, real phone-camera QR scan and physical printer output have not been tested from this environment. The current database has no online verified physical printer, so the customer page must correctly show the shop as unavailable until real hardware is connected and test-printed.
+
+
+## R10.1 hotfix checks
+- Corrected the Windows PowerShell smart-quote defect that caused the install script parser error at line 23.
+- Confirmed the installer has no typographic quotation characters and the file is saved as UTF-8 with BOM for Windows PowerShell 5.1.
+- Confirmed the Overview QR setup step now reads the shop-desk QR token and live agent heartbeat.
+- JavaScript syntax, local asset references, manifest JSON and ZIP integrity are rechecked in this hotfix.
+- Native Windows PowerShell execution, Task Scheduler installation and the reported live dashboard navigation issue are not certified by this environment. The reported dashboard error still needs its exact browser message / console output for a reliable repair.

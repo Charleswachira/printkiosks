@@ -1,12 +1,12 @@
-import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10-desk-qr';
+import { supabase, initializeSupabase, isSupabaseConfigured, supabaseStartupError } from './supabase.js?v=pk-20261218-r10.1-fix1';
 import {
   signInWithPassword, createAccount, requestPasswordReset,
   updatePassword, signOut, getVerifiedUser, subscribeToAuthChanges
-} from './auth/auth-service.js?v=pk-20261218-r10-desk-qr';
-import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10-desk-qr';
-import { showToast } from './components/toast.js?v=pk-20261218-r10-desk-qr';
-import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10-desk-qr';
-import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10-desk-qr';
+} from './auth/auth-service.js?v=pk-20261218-r10.1-fix1';
+import { inspectKnownTables, KNOWN_TABLES } from './services/database-diagnostics.js?v=pk-20261218-r10.1-fix1';
+import { showToast } from './components/toast.js?v=pk-20261218-r10.1-fix1';
+import { $, $$, setText, initialsFrom, formatDate } from './utils/dom.js?v=pk-20261218-r10.1-fix1';
+import { detectPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.1-fix1';
 
 const state = {
   user: null,
@@ -112,7 +112,7 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10-desk-qr', location.href).href;
+  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10.1-fix1', location.href).href;
   const urlBytes = new TextEncoder().encode(scriptUrl);
   let binary = '';
   for (const byte of urlBytes) binary += String.fromCharCode(byte);
@@ -597,14 +597,14 @@ function routeButton(route, label, primary = false) {
 function setupSteps() {
   const laptopPaired = state.agents.some(agentIsOnline);
   const printerReady = state.printers.some(printer => printerConnectionState(printer).ready && !printer.capabilities?.is_virtual);
-  const customerQrReady = state.printers.some(printer => printer.qr_token && printerConnectionState(printer).ready && !printer.capabilities?.is_virtual);
+  const customerQrReady = state.stations.some(station => Boolean(station.customer_qr_token) && state.agents.some(agent => agent.station_id === station.id && agentIsOnline(agent)));
   return [
     { key: 'business', label: 'Business created', route: 'businesses', done: Boolean(state.selectedOrg?.id), detail: 'Your business profile is saved.' },
     { key: 'shop', label: 'Shop added', route: 'businesses', done: state.locations.length > 0, detail: 'Add the physical shop where you print.' },
     { key: 'pair', label: 'Laptop connected to admin phone', route: 'printers', done: laptopPaired, detail: 'The shop laptop creates the QR. The admin phone scans and approves it.' },
     { key: 'printer', label: 'Physical printer linked and tested', route: 'printers', done: printerReady, detail: 'Install the real printer in Windows, link it, print a test page and confirm paper came out.' },
     { key: 'pricing', label: 'Prices configured', route: 'pricing', done: state.prices.some(price => price.is_active), detail: 'Set active black-and-white and colour rates before customer orders.' },
-    { key: 'customer-qr', label: 'Customer QR ready', route: 'printers', done: customerQrReady, detail: 'Once a physical printer is verified, its customer upload QR can be printed and displayed beside it.' }
+    { key: 'customer-qr', label: 'Shop-desk customer QR ready', route: 'printers', done: customerQrReady, detail: 'The permanent desk QR unlocks after the laptop sends its first successful heartbeat. It stays the same when printers change.' }
   ];
 }
 function nextSetupStep() { return setupSteps().find(step => !step.done) || null; }
@@ -1956,7 +1956,7 @@ async function initializeAuth() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10-desk-qr', { scope: './' });
+    await navigator.serviceWorker.register('./service-worker.js?v=pk-20261218-r10.1-fix1', { scope: './' });
   } catch (error) {
     // Service workers require HTTPS or localhost. The app remains usable without PWA mode.
     console.info('PrintKiosk PWA registration skipped:', error.message);

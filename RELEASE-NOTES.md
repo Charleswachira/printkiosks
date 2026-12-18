@@ -33,7 +33,7 @@
 ## Data preservation and deployment
 - New migration `202612180001_shop_desk_customer_qr.sql` is additive. It adds/backfills `stations.customer_qr_token` and adds a read-only station resolver. It does not drop/reset business, shop, printer, file, payment or order data and does not replace current print-job RPCs.
 - Upload the flat ZIP contents to the root of the existing GitHub Pages repository `charleswachira/printkiosk`.
-- Apply the new migration to the existing Supabase project before relying on the permanent customer desk QR.
+- The shop-desk customer QR migration has now been applied to the existing Supabase project and verified. For a fresh Supabase project, apply the included migration before relying on permanent desk QR routing.
 - Existing Supabase project and Google OAuth integration are retained; Google OAuth client credentials still belong in Google Cloud/Supabase configuration, not in GitHub source.
 - Daraja secrets remain in Supabase Edge Function secrets.
 
@@ -48,3 +48,17 @@
 
 QA RECORD
 - See QA-RESULTS-R10.md for exactly what was checked and what still requires live account, Windows, phone-camera and physical printer testing.
+
+
+## Live database update
+- Applied migration `202612180001_shop_desk_customer_qr` to the existing Supabase project on 18 December 2026 (migration history version `20261218133241`).
+- Verified 2/2 existing stations have unique permanent customer QR tokens. The resolver returns zero printer routes because the project currently has no online, mapped, physical-test-verified printer. This is the safe expected result until hardware is available.
+- The included SQL file matches the hardened live resolver: fixed empty search path, fully qualified database objects, and explicit function grants.
+
+
+## R10.1 hotfix — Windows installer and desk-QR overview
+- Replaced a typographic apostrophe in the PowerShell installer. Windows PowerShell treats curly quotation marks as real string delimiters, which caused the reported unterminated-string parser error.
+- Rewrote the removal-script display line using an explicit variable and format string to avoid nested quote ambiguity.
+- Advanced the static asset/service-worker build identifier to `pk-20261218-r10.1-fix1` so the browser and installed PWA request the repaired connector script instead of a stale cached copy.
+- Corrected the Overview setup checklist to detect the permanent shop-desk QR (`stations.customer_qr_token`) after a successful laptop heartbeat rather than checking legacy per-printer QR tokens.
+- The website's other dashboard routes were not rewritten in this hotfix. They still need a live signed-in browser acceptance test against the owner's session; no claim is made that this package alone resolves every reported page issue.

@@ -66,5 +66,5 @@ EXISTING INTEGRATIONS AND SECRETS
 RELEASE CHECKS AND LIMITS
 - JavaScript modules, HTML inline scripts, local asset references, manifest JSON and CSS brace balance are checked in the release process.
 - The bundled QR engine is checked by generating and decoding the QR payloads locally. A physical phone-camera scan is still part of the owner's acceptance test.
-- The new additive SQL migration must be applied to the existing Supabase project before shop-desk QR resolution can work.
+- The new additive SQL migration is already applied to the current project. For a fresh project, apply it before shop-desk QR resolution can work.
 - Live Supabase/RLS behaviour, Google OAuth, Daraja sandbox, Windows PowerShell execution and physical print output must be tested on the owner's accounts/devices. The PowerShell scripts are statically reviewed in this build environment and are not executed on native Windows here.

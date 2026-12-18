@@ -1,8 +1,8 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r10-desk-qr';
-import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10-desk-qr';
-import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10-desk-qr';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10.1-fix1';
+import { initializeSupabase, supabase } from './supabase.js?v=pk-20261218-r10.1-fix1';
+import { detectPrintKioskDeviceRole, setPrintKioskDeviceRole, clearPrintKioskDeviceRole } from './device-role.js?v=pk-20261218-r10.1-fix1';
 
-const V = 'pk-20261218-r10-desk-qr';
+const V = 'pk-20261218-r10.1-fix1';
 const $ = selector => document.querySelector(selector);
 const startButton = $('#start-pairing');
 const downloadButton = $('#download-kit');

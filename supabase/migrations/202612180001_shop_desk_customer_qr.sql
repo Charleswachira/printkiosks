@@ -28,8 +28,8 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = public
-as $$
+set search_path = ''
+as $function$
 declare
   v_station record;
   v_printer_tokens jsonb;
@@ -38,27 +38,28 @@ begin
     into v_station
   from public.stations s
   join public.locations l on l.id = s.location_id
+  join public.organizations o on o.id = l.organization_id
   where s.customer_qr_token = p_station_token
-    and coalesce(s.status, 'active') not in ('disabled', 'maintenance')
+    and s.status = 'active'
+    and l.status = 'active'
+    and o.status = 'active'
   limit 1;
 
   if not found then
     return null;
   end if;
 
-  -- Only queues mapped to this desk, physically discovered by a live paired
-  -- laptop and explicitly test-verified by an owner/manager are eligible.
   select coalesce(
-    jsonb_agg(to_jsonb(p.qr_token::text) order by p.is_default desc, p.created_at asc),
+    pg_catalog.jsonb_agg(p.qr_token::text order by p.is_default desc, p.created_at asc),
     '[]'::jsonb
   )
   into v_printer_tokens
   from public.printers p
   where p.station_id = v_station.id
     and p.qr_token is not null
-    and coalesce(p.status, '') = 'online'
-    and nullif(btrim(coalesce(p.capabilities->>'local_printer_name', '')), '') is not null
-    and nullif(btrim(coalesce(p.capabilities->>'agent_device_id', '')), '') is not null
+    and p.status = 'online'
+    and nullif(pg_catalog.btrim(coalesce(p.capabilities->>'local_printer_name', '')), '') is not null
+    and nullif(pg_catalog.btrim(coalesce(p.capabilities->>'agent_device_id', '')), '') is not null
     and lower(coalesce(p.capabilities->>'queue_kind', p.capabilities->>'detected_queue_kind', 'physical')) <> 'virtual'
     and lower(coalesce(p.capabilities->>'is_virtual', 'false')) not in ('true', '1', 'yes')
     and nullif(p.capabilities->>'physical_test_verified_at', '') is not null
@@ -68,13 +69,16 @@ begin
       from public.device_agents a
       where a.station_id = v_station.id
         and a.status = 'online'
-        and a.last_seen_at >= now() - interval '2 minutes'
+        and a.last_seen_at >= pg_catalog.now() - interval '2 minutes'
         and a.device_id::text = p.capabilities->>'agent_device_id'
         and exists (
           select 1
-          from jsonb_array_elements(
-            case when jsonb_typeof(a.installed_printers) = 'array'
-              then a.installed_printers else '[]'::jsonb end
+          from pg_catalog.jsonb_array_elements(
+            case
+              when pg_catalog.jsonb_typeof(a.installed_printers) = 'array'
+                then a.installed_printers
+              else '[]'::jsonb
+            end
           ) as q(item)
           where q.item->>'name' = p.capabilities->>'local_printer_name'
             and lower(coalesce(q.item->>'isVirtual', 'false')) not in ('true', '1', 'yes')
@@ -85,7 +89,7 @@ begin
         )
     );
 
-  return jsonb_build_object(
+  return pg_catalog.jsonb_build_object(
     'station_id', v_station.id,
     'station_name', v_station.name,
     'branch_name', v_station.branch_name,
@@ -93,7 +97,9 @@ begin
     'printer_tokens', v_printer_tokens
   );
 end;
-$$;
+$function$;
 
 revoke all on function public.resolve_printkiosk_station(uuid) from public;
+revoke all on function public.resolve_printkiosk_station(uuid) from anon;
+revoke all on function public.resolve_printkiosk_station(uuid) from authenticated;
 grant execute on function public.resolve_printkiosk_station(uuid) to anon, authenticated;

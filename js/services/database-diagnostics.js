@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../supabase.js?v=pk-20261218-r10-desk-qr';
+import { supabase, isSupabaseConfigured } from '../supabase.js?v=pk-20261218-r10.1-fix1';
 
 // These names are confirmed from the live project's public schema on 9 Dec 2026.
 // Never infer or guess columns here; this service performs read-only HEAD checks only.
