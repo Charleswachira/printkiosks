@@ -63,9 +63,10 @@ QA RECORD
 - Corrected the Overview setup checklist to detect the permanent shop-desk QR (`stations.customer_qr_token`) after a successful laptop heartbeat rather than checking legacy per-printer QR tokens.
 - The website's other dashboard routes were not rewritten in this hotfix. They still need a live signed-in browser acceptance test against the owner's session; no claim is made that this package alone resolves every reported page issue.
 
-
-## R10.2 diagnostics repair
-- Handles ISO date strings safely and prevents invalid last-seen values from crashing dashboard rendering.
-- Fixes service-worker response cloning before browser consumption.
-- Connector setup waits for and displays the first inventory / heartbeat result; startup errors are now written to the diagnostic log.
-- No business, printer, shop, station, or order records are reset or deleted.
+## R10.2 diagnostics and connector repair
+- Fixed the background installer so it stops the previous scheduled task and its exact agent process before starting the refreshed connector. It verifies that the stale process has exited instead of allowing `IgnoreNew` to preserve old in-memory pairing credentials.
+- The setup window waits for the first report response and prints the newly collected diagnostic lines. A task being registered is no longer presented as proof that Supabase accepted the laptop report.
+- Expanded Windows inventory to include BIOS/mainboard metadata, RAM module details, all fixed storage volumes and physical disks, in addition to the existing OS, CPU, network, spooler, printer driver, PnP, USB and PrintService inventory.
+- Expanded the authenticated admin Devices & QR view with full printer queue configuration, capabilities, port and WMI details, alerts, paper/consumable reporting and queued-job metadata.
+- Rebuilt Repair / start connector so it checks the local approved device ID, downloads the current PowerShell agent and installer, terminates stale instances safely, and restarts the existing pairing without creating another QR.
+- No Supabase migration was required: the existing report RPC already persists the `p_device_facts` object.

@@ -5,7 +5,7 @@ $script:LogPath = Join-Path $env:LOCALAPPDATA 'PrintKiosk\logs\connector.log'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ConfigPath = Join-Path $Root 'connection.json'
-$Version = 'r10-desk-qr'
+$Version = 'r10.2-diagnostics'
 $IntervalSeconds = 20
 $script:Printers = @()
 $script:LastHeartbeat = [DateTime]::MinValue
@@ -35,6 +35,53 @@ function Get-DeviceFacts {
   $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
   $drive = $env:SystemDrive
   $disk = if ($drive) { Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='$drive'") -ErrorAction SilentlyContinue | Select-Object -First 1 } else { $null }
+  $systemVolumes = @()
+  try {
+    $systemVolumes = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop | ForEach-Object {
+      [pscustomobject]@{
+        drive = [string]$_.DeviceID
+        volume_name = [string]$_.VolumeName
+        file_system = [string]$_.FileSystem
+        total_gb = if ($_.Size) { [math]::Round(([double]$_.Size / 1GB), 1) } else { $null }
+        free_gb = if ($_.FreeSpace) { [math]::Round(([double]$_.FreeSpace / 1GB), 1) } else { $null }
+      }
+    })
+  } catch { }
+  $physicalDisks = @()
+  try {
+    $physicalDisks = @(Get-CimInstance -ClassName Win32_DiskDrive -ErrorAction Stop | Select-Object -First 12 | ForEach-Object {
+      [pscustomobject]@{
+        model = [string]$_.Model
+        manufacturer = [string]$_.Manufacturer
+        interface_type = [string]$_.InterfaceType
+        media_type = [string]$_.MediaType
+        size_gb = if ($_.Size) { [math]::Round(([double]$_.Size / 1GB), 1) } else { $null }
+        partitions = [int]$_.Partitions
+        status = [string]$_.Status
+      }
+    })
+  } catch { }
+  $bios = $null
+  try { $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop | Select-Object -First 1 } catch { }
+  $biosReleaseDate = ''
+  if ($bios -and $bios.ReleaseDate) {
+    try { $biosReleaseDate = ([datetime]$bios.ReleaseDate).ToUniversalTime().ToString('yyyy-MM-dd') }
+    catch { $biosReleaseDate = [string]$bios.ReleaseDate }
+  }
+  $baseboard = $null
+  try { $baseboard = Get-CimInstance -ClassName Win32_BaseBoard -ErrorAction Stop | Select-Object -First 1 } catch { }
+  $memoryModules = @()
+  try {
+    $memoryModules = @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop | Select-Object -First 16 | ForEach-Object {
+      [pscustomobject]@{
+        capacity_gb = if ($_.Capacity) { [math]::Round(([double]$_.Capacity / 1GB), 1) } else { $null }
+        speed_mhz = if ($_.Speed) { [int]$_.Speed } else { $null }
+        configured_speed_mhz = if ($_.ConfiguredClockSpeed) { [int]$_.ConfiguredClockSpeed } else { $null }
+        memory_type = [int]$_.SMBIOSMemoryType
+        manufacturer = [string]$_.Manufacturer
+      }
+    })
+  } catch { }
   $totalRam = if ($computer) { [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1) } else { $null }
   $freeRam = if ($os) { [math]::Round(([double]$os.FreePhysicalMemory * 1KB / 1GB), 1) } else { $null }
   $uptime = if ($os) { [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1) } else { $null }
@@ -103,11 +150,19 @@ function Get-DeviceFacts {
     cpu_cores = if ($cpu) { [int]$cpu.NumberOfCores } else { $null }
     logical_processors = if ($cpu) { [int]$cpu.NumberOfLogicalProcessors } else { $null }
     processor_architecture = if ($cpu) { [int]$cpu.Architecture } else { $null }
+    bios_manufacturer = if ($bios) { [string]$bios.Manufacturer } else { '' }
+    bios_version = if ($bios) { @($bios.SMBIOSBIOSVersion, $bios.Version) -join ' · ' } else { '' }
+    bios_release_date = $biosReleaseDate
+    baseboard_manufacturer = if ($baseboard) { [string]$baseboard.Manufacturer } else { '' }
+    baseboard_product = if ($baseboard) { [string]$baseboard.Product } else { '' }
+    memory_modules = $memoryModules
     total_memory_gb = $totalRam
     free_memory_gb = $freeRam
     system_drive = [string]$drive
     system_drive_total_gb = if ($disk) { [math]::Round(([double]$disk.Size / 1GB), 1) } else { $null }
     system_drive_free_gb = if ($disk) { [math]::Round(([double]$disk.FreeSpace / 1GB), 1) } else { $null }
+    system_volumes = $systemVolumes
+    physical_disks = $physicalDisks
     uptime_hours = $uptime
     print_spooler_status = if ($spooler) { [string]$spooler.Status } else { 'Not available' }
     print_spooler_start_type = if ($spooler) { [string]$spooler.StartType } else { 'Not available' }
@@ -202,6 +257,8 @@ function Get-InstalledPrinters {
       wmiMaxCopies = if ($wmi) { [string]$wmi.MaxCopies } else { '' }
       wmiPrintQuality = if ($wmi) { [string]$wmi.PrintQuality } else { '' }
       wmiPaperSizes = if ($wmi -and $wmi.PaperSizes) { @($wmi.PaperSizes | ForEach-Object { [string]$_ }) } else { @() }
+      wmiCapabilities = @($capabilityCodes)
+      wmiCapabilityDescriptions = @($capabilityDescriptions)
       queuedJobCount = [int]$jobs.Count
       queuedJobs = @($jobs | Select-Object -First 10 | ForEach-Object { [pscustomobject]@{ id=[string]$_.ID; status=[string]$_.JobStatus; submitted_time=if ($_.SubmittedTime) { ([datetime]$_.SubmittedTime).ToUniversalTime().ToString('o') } else { '' }; size_bytes=[long]$_.Size } })
       configurationColor = if ($config -and $null -ne $config.Color) { [string]$config.Color } else { 'Not reported' }
@@ -245,6 +302,10 @@ function Get-InstalledPrinters {
   return @($rows)
 }
 function Send-Report([string]$Status = 'online', [string]$LastError = '') {
+  $driverCount = @($script:DeviceFacts.installed_printer_drivers).Count
+  $pnpCount = @($script:DeviceFacts.printer_pnp_devices).Count
+  $usbCount = @($script:DeviceFacts.related_usb_printer_devices).Count
+  Write-Info ("Sending admin report · device {0} · {1} facts · {2} queues · {3} printer drivers · {4} PnP printers · {5} related USB devices" -f ([string]$script:Config.deviceId).Substring(0,[Math]::Min(8,([string]$script:Config.deviceId).Length)),$script:DeviceFacts.Count,$script:Printers.Count,$driverCount,$pnpCount,$usbCount)
   $payload = @{
     p_device_id = [string]$script:Config.deviceId
     p_secret_hash = (Get-SecretHash)
@@ -306,6 +367,11 @@ function Show-DeviceFacts {
   Write-Info ("  Memory: {0} GB total | {1} GB free" -f $facts.total_memory_gb,$facts.free_memory_gb)
   Write-Info ("  System drive {0}: {1} GB total | {2} GB free | uptime {3} hours" -f $facts.system_drive,$facts.system_drive_total_gb,$facts.system_drive_free_gb,$facts.uptime_hours)
   Write-Info ("  PowerShell: {0} ({1}) | Print Spooler: {2} ({3})" -f $facts.powershell_version,$facts.powershell_edition,$facts.print_spooler_status,$facts.print_spooler_start_type)
+  if ($facts.bios_manufacturer -or $facts.bios_version) { Write-Info ("  BIOS: {0} | {1} | released {2}" -f $facts.bios_manufacturer,$facts.bios_version,$facts.bios_release_date) }
+  if ($facts.baseboard_manufacturer -or $facts.baseboard_product) { Write-Info ("  Mainboard: {0} | {1}" -f $facts.baseboard_manufacturer,$facts.baseboard_product) }
+  foreach ($volume in @($facts.system_volumes | Where-Object { $_ })) { Write-Info ("  Storage volume {0}: {1} GB total | {2} GB free | {3} | {4}" -f $volume.drive,$volume.total_gb,$volume.free_gb,$volume.file_system,$volume.volume_name) }
+  foreach ($physicalDisk in @($facts.physical_disks | Where-Object { $_ })) { Write-Info ("  Physical disk: {0} | {1} | {2} GB | {3} | {4}" -f $physicalDisk.model,$physicalDisk.interface_type,$physicalDisk.size_gb,$physicalDisk.media_type,$physicalDisk.status) }
+  foreach ($module in @($facts.memory_modules | Where-Object { $_ })) { Write-Info ("  RAM module: {0} GB | {1} MHz | {2}" -f $module.capacity_gb,$module.configured_speed_mhz,$module.manufacturer) }
   $adapters = @($facts.physical_network_adapters | Where-Object { $_ })
   if ($adapters.Count -gt 0) {
     Write-Info 'ACTIVE PHYSICAL NETWORK ADAPTERS'
@@ -550,7 +616,9 @@ try {
   Write-Info ('Business: ' + [string]$script:Config.businessName)
   Write-Info ('Shop: ' + [string]$script:Config.shopName)
   Write-Info ('Computer: ' + [string]$env:COMPUTERNAME)
-  Write-Info 'Collecting Windows, CPU, memory, storage, network, USB/PnP, print driver, queue, port, spooler and active queue-job diagnostics...'
+  Write-Info ('Connector version: ' + $Version)
+  Write-Info ('Approved device ID prefix: ' + ([string]$script:Config.deviceId).Substring(0,[Math]::Min(8,([string]$script:Config.deviceId).Length)))
+  Write-Info 'Collecting Windows, BIOS/mainboard, CPU, RAM modules, all fixed storage volumes, physical disks, network/DNS, USB/PnP, printer drivers, full queue/port/capability and active queue-job diagnostics...'
   Write-Info 'Starting the secure PrintKiosk heartbeat and checking the shop printer queue...'
   Write-Info 'The connector keeps the pairing secret on this laptop and downloads customer PDFs only when an owner-approved job is queued.'
   Write-Info '------------------------------------------------------'
@@ -599,7 +667,6 @@ try {
   }
 } catch {
   $failureMessage = [string]$_.Exception.Message
-  Write-Info ('CONNECTOR STARTUP ERROR: ' + $failureMessage)
   Write-Host ''; Write-Host ('PRINTKIOSK CONNECTION ERROR: ' + $failureMessage) -ForegroundColor Red
   if ($script:Config -and $script:Config.deviceId -and $script:Config.agentSecret -and $script:Config.supabaseUrl) {
     try {

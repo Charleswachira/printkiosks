@@ -19,8 +19,5 @@ export function initialsFrom(user) {
 }
 
 export function formatDate(value = new Date()) {
-  if (value === null || value === undefined || value === '') return 'Not available';
-  const date = value instanceof Date ? value : new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'Not available';
-  return new Intl.DateTimeFormat('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(value);
 }

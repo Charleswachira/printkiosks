@@ -112,55 +112,54 @@ function initializeTheme() {
 }
 
 function downloadConnectorRepair(agentId) {
-  const scriptUrl = new URL('./agent/PrintKiosk-Agent.ps1?v=pk-20261218-r10.2-diagnostics', location.href).href;
-  const urlBytes = new TextEncoder().encode(scriptUrl);
-  let binary = '';
-  for (const byte of urlBytes) binary += String.fromCharCode(byte);
-  const urlBase64 = btoa(binary);
+  const build = 'pk-20261218-r10.2-diagnostics';
+  const safeAgentId = String(agentId || '');
+  if (!/^[0-9a-f-]{36}$/i.test(safeAgentId)) {
+    showToast('The approved laptop ID is invalid. Refresh Devices & QR and try again.', 'error');
+    return;
+  }
+  const agentUrl = new URL(`./agent/PrintKiosk-Agent.ps1?v=${build}`, location.href).href;
+  const installerUrl = new URL(`./agent/Install-PrintKiosk-Connector.ps1?v=${build}`, location.href).href;
+  const toBase64 = value => {
+    const bytes = new TextEncoder().encode(value);
+    let binary = '';
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return btoa(binary);
+  };
+  const agentUrl64 = toBase64(agentUrl);
+  const installerUrl64 = toBase64(installerUrl);
+  const expectedId = safeAgentId;
+  const command = `$ErrorActionPreference='Stop';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;$root=Join-Path $env:LOCALAPPDATA 'PrintKiosk';$cfgPath=Join-Path $root 'connection.json';if(!(Test-Path -LiteralPath $cfgPath)){throw 'Saved PrintKiosk pairing configuration is missing.'};$cfg=Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8|ConvertFrom-Json;if([string]$cfg.deviceId -ne '${expectedId}'){throw 'The saved laptop pairing does not match the approved device shown in the admin dashboard. Do not create another QR. Return to the already-approved laptop setup and retrieve its matching setup file.'};$task='PrintKiosk - Laptop Connector';try{Stop-ScheduledTask -TaskName $task -TaskPath '\\' -ErrorAction SilentlyContinue}catch{};Start-Sleep -Seconds 2;$agent=Join-Path $root 'PrintKiosk-Agent.ps1';$pattern=[regex]::Escape([IO.Path]::GetFullPath($agent));Get-CimInstance Win32_Process -ErrorAction SilentlyContinue|Where-Object{$_.ProcessId -ne $PID -and $_.Name -match '(?i)^powershell(\\.exe)?$' -and $_.CommandLine -and $_.CommandLine -match $pattern}|ForEach-Object{Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue};Start-Sleep -Seconds 2;$items=@(@{name='PrintKiosk-Agent.ps1';url=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${agentUrl64}'))},@{name='Install-PrintKiosk-Connector.ps1';url=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${installerUrl64}'))});foreach($item in $items){$tmp=Join-Path $root ($item.name+'.new');$dest=Join-Path $root $item.name;Invoke-WebRequest -Uri $item.url -OutFile $tmp -UseBasicParsing -TimeoutSec 45;if((Get-Item -LiteralPath $tmp).Length -lt 1000){throw ('Downloaded file is incomplete: '+$item.name)};Move-Item -LiteralPath $tmp -Destination $dest -Force};& (Join-Path $root 'Install-PrintKiosk-Connector.ps1')`;
+  const commandBytes = new Uint8Array(command.length * 2);
+  for (let index = 0; index < command.length; index++) {
+    const code = command.charCodeAt(index);
+    commandBytes[index * 2] = code & 0xff;
+    commandBytes[index * 2 + 1] = (code >> 8) & 0xff;
+  }
+  let commandBinary = '';
+  for (let index = 0; index < commandBytes.length; index += 0x8000) commandBinary += String.fromCharCode(...commandBytes.subarray(index, index + 0x8000));
+  const encodedCommand = btoa(commandBinary);
   const batch = [
-    '@echo off',
-    'setlocal',
-    'title PrintKiosk connector repair',
-    'set "PK_HOME=%LOCALAPPDATA%\\PrintKiosk"',
-    'if not exist "%PK_HOME%\\connection.json" goto missing_config',
-    'where powershell.exe >nul 2>nul',
-    'if errorlevel 1 goto missing_powershell',
-    `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;$u=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${urlBase64}'));$tmp=Join-Path $env:LOCALAPPDATA 'PrintKiosk\\PrintKiosk-Agent.ps1.new';$dest=Join-Path $env:LOCALAPPDATA 'PrintKiosk\\PrintKiosk-Agent.ps1';Invoke-WebRequest -Uri $u -OutFile $tmp -UseBasicParsing -TimeoutSec 30;if((Get-Item -LiteralPath $tmp).Length -lt 1000){throw 'Downloaded connector file is incomplete.'};Move-Item -LiteralPath $tmp -Destination $dest -Force}catch{Write-Host ('Connector update failed: '+$_.Exception.Message) -ForegroundColor Red;exit 1}"`,
-    'if errorlevel 1 goto download_failed',
-    'echo.',
-    'echo Starting the updated PrintKiosk connector with your existing phone approval...',
-    'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PK_HOME%\\PrintKiosk-Agent.ps1"',
-    'if errorlevel 1 goto connector_failed',
-    'echo.',
-    'echo Connector started. Keep this window open while the shop is operating.',
-    'pause',
-    'exit /b 0',
-    ':missing_config',
-    'echo No saved approved PrintKiosk connection was found on this laptop.',
-    'echo Open PrintKiosk on this laptop and create a new pairing QR first.',
-    'pause',
-    'exit /b 1',
-    ':missing_powershell',
-    'echo Windows PowerShell is not available. Contact your computer administrator.',
-    'pause',
-    'exit /b 1',
-    ':download_failed',
-    'echo The latest connector could not be downloaded. Check internet access and try again.',
-    'pause',
-    'exit /b 1',
-    ':connector_failed',
-    'echo The connector reported an error. Check its message above and retry after fixing it.',
-    'pause',
-    'exit /b 1'
+    '@echo off', 'setlocal', 'title PrintKiosk approved connector repair',
+    'echo.', 'echo  PRINTKIOSK - APPROVED CONNECTOR REPAIR',
+    'echo  Updating the connector without creating a new phone pairing.', 'echo.',
+    `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedCommand}`,
+    'if errorlevel 1 goto repair_failed',
+    'echo.', 'echo Connector repair finished. Check the admin phone for the computer report.',
+    'echo Diagnostic log: %LOCALAPPDATA%\\PrintKiosk\\logs\\connector.log',
+    'pause', 'exit /b 0',
+    ':repair_failed',
+    'echo.', 'echo Repair did not complete. Read the error above; do not create another QR yet.',
+    'pause', 'exit /b 1'
   ].join('\r\n');
   const blob = new Blob([batch], { type: 'application/octet-stream' });
   const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = href;
-  a.download = `PrintKiosk-Connector-Repair-${String(agentId || 'laptop').slice(0, 8)}.bat`;
+  a.download = `PrintKiosk-Connector-Repair-${safeAgentId.slice(0, 8)}.bat`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 30000);
-  showToast('Repair file downloaded. Run it on this same shop laptop; it reuses the existing phone approval.','success');
+  showToast('Repair file downloaded. Run it on this same shop laptop; it checks the approved device ID, stops the stale process and refreshes the background connector.', 'success');
 }
 
 function isAdminPhoneDevice() {
@@ -832,7 +831,7 @@ async function ensureBranchStation(location) {
   if(error) throw error;state.stations.unshift(data);return data;
 }
 function validTimestamp(value) { if (!value) return null; const time = Date.parse(value); return Number.isFinite(time) && time > 946684800000 ? new Date(time) : null; }
-function safeLastSeen(value) { const date=validTimestamp(value); return date ? formatDate(date) : 'Never connected'; }
+function safeLastSeen(value) { const date=validTimestamp(value); return date ? formatDate(date.toISOString()) : 'Never connected'; }
 function agentIsOnline(agent) { const date=validTimestamp(agent?.last_seen_at); if(!agent || agent.status!=='online' || !date) return false; const age=Date.now()-date.getTime(); return age<120000 && age>-300000; }
 function getStationAgent(stationId) {
   return state.agents.filter(a=>a.station_id===stationId).sort((a,b)=>(validTimestamp(b.last_seen_at)?.getTime()||0)-(validTimestamp(a.last_seen_at)?.getTime()||0))[0] || null;
@@ -985,14 +984,45 @@ function renderPrinters(){
       const setupFailed=agent.status==='error';
       const statusLabel=online?'Online and reporting':setupFailed?'Setup attempted · connector reported an error':hasHeartbeat?'Paired · currently offline':'Approved · awaiting first successful check-in';
       const networkSummary=Array.isArray(facts.physical_network_adapters)&&facts.physical_network_adapters.length?facts.physical_network_adapters.map(item=>[item.name,item.status,item.link_speed].filter(Boolean).join(' · ')).join(' | '):'No active physical adapter reported';
-      const deviceRows=[['Computer',[facts.computer_manufacturer,facts.computer_model].filter(Boolean).join(' ')||agent.host_name||'Shop laptop'],['Operating system',[facts.operating_system,facts.os_version,facts.os_build?`Build ${facts.os_build}`:''].filter(Boolean).join(' · ')||agent.platform||'Not yet reported'],['Processor',facts.processor||'Not yet reported'],['Memory',facts.total_memory_gb?`${facts.free_memory_gb??'—'} GB free of ${facts.total_memory_gb} GB`:'Not yet reported'],['System drive',facts.system_drive_total_gb?`${facts.system_drive_free_gb||'—'} GB free of ${facts.system_drive_total_gb} GB`:'Not yet reported'],['Architecture',facts.architecture||'Not yet reported'],['PowerShell',facts.powershell_version?`${facts.powershell_version} · ${facts.powershell_edition||'edition unknown'}`:'Not yet reported'],['Print Spooler',facts.print_spooler_status||'Not yet reported'],['Network adapters',networkSummary],['Printer queues',`${facts.windows_printer_queue_count??detected.length} total · ${facts.physical_printer_queue_count??'—'} physical candidates`]];
+      const volumeFacts=Array.isArray(facts.system_volumes)?facts.system_volumes:[];
+      const diskFacts=Array.isArray(facts.physical_disks)?facts.physical_disks:[];
+      const memoryModules=Array.isArray(facts.memory_modules)?facts.memory_modules:[];
+      const cpuSummary=[facts.cpu_cores?`${facts.cpu_cores} cores`:null,facts.logical_processors?`${facts.logical_processors} logical processors`:null].filter(Boolean).join(' · ');
+      const volumeSummary=volumeFacts.length?volumeFacts.map(item=>`${item.drive||'Drive'} ${item.free_gb??'—'} GB free / ${item.total_gb??'—'} GB`).join(' | '):(facts.system_drive_total_gb?`${facts.system_drive_free_gb??'—'} GB free of ${facts.system_drive_total_gb} GB`:'Not yet reported');
+      const deviceRows=[['Computer',[facts.computer_manufacturer,facts.computer_model].filter(Boolean).join(' ')||agent.host_name||'Shop laptop'],['Operating system',[facts.operating_system,facts.os_version,facts.os_build?`Build ${facts.os_build}`:''].filter(Boolean).join(' · ')||agent.platform||'Not yet reported'],['Processor',facts.processor||'Not yet reported'],['CPU layout',cpuSummary||'Not yet reported'],['Memory',facts.total_memory_gb?`${facts.free_memory_gb??'—'} GB free of ${facts.total_memory_gb} GB`:'Not yet reported'],['Storage volumes',volumeSummary],['Physical disks',diskFacts.length?diskFacts.map(item=>[item.model,item.size_gb?`${item.size_gb} GB`:null].filter(Boolean).join(' · ')).join(' | '):'Not yet reported'],['Architecture',facts.architecture||'Not yet reported'],['BIOS',[facts.bios_manufacturer,facts.bios_version].filter(Boolean).join(' · ')||'Not yet reported'],['Mainboard',[facts.baseboard_manufacturer,facts.baseboard_product].filter(Boolean).join(' · ')||'Not yet reported'],['PowerShell',facts.powershell_version?`${facts.powershell_version} · ${facts.powershell_edition||'edition unknown'}`:'Not yet reported'],['Print Spooler',facts.print_spooler_status||'Not yet reported'],['Network adapters',networkSummary],['Printer queues',`${facts.windows_printer_queue_count??detected.length} total · ${facts.physical_printer_queue_count??'—'} physical candidates`]];
       const drivers=Array.isArray(facts.installed_printer_drivers)?facts.installed_printer_drivers:[];
       const pnpDevices=Array.isArray(facts.printer_pnp_devices)?facts.printer_pnp_devices:[];
       const usbDevices=Array.isArray(facts.related_usb_printer_devices)?facts.related_usb_printer_devices:[];
       const networkFacts=Array.isArray(facts.network_ip_configuration)?facts.network_ip_configuration:[];
       const printWarnings=Array.isArray(facts.recent_print_service_warnings)?facts.recent_print_service_warnings:[];
       const diagnosticGroup=(title,items,render,empty='No details reported yet.')=>`<section class="pk-diagnostic-group"><b>${title}</b>${items.length?items.map(render).join(''):`<small class="pk-diagnostics-empty">${empty}</small>`}</section>`;
-      const diagnosticsHtml=`<details class="pk-diagnostics-details"><summary>Full Windows diagnostics · ${drivers.length} drivers · ${pnpDevices.length} printer devices · ${usbDevices.length} USB references</summary><div class="pk-diagnostics-content">${diagnosticGroup('Installed printer drivers',drivers.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Driver')}</span><strong>${esc([item.manufacturer,item.version&&`v${item.version}`].filter(Boolean).join(' · ')||'Version not reported')}</strong></div>`)}${diagnosticGroup('Printer devices (Device Manager)',pnpDevices.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Printer device')}</span><strong>${esc([item.manufacturer,item.status,item.present===false?'Not present':'Present'].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Related USB devices',usbDevices.slice(0,20),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'USB device')}</span><strong>${esc([item.manufacturer,item.class,item.status].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Network address details',networkFacts.slice(0,8),item=>`<div class="pk-diagnostic-line"><span>${esc(item.adapter||'Network adapter')} · ${esc((item.ipv4_addresses||[]).join(', ')||'No IPv4 reported')}</span><strong>${esc((item.default_gateways||[]).join(', ')||'No gateway')}</strong></div>`)}${diagnosticGroup('Recent PrintService warnings',printWarnings.slice(0,8),item=>`<div class="pk-diagnostic-line"><span>Event ${esc(item.id)} · ${esc(item.level)}</span><strong>${esc(item.time_utc?formatDate(item.time_utc):item.provider||'Time not reported')}</strong></div>`,'No warnings reported, or the Windows operational log is unavailable.')}</div></details>`;
+      const queueDiagnostics=detected.map(device=>{
+        const yesNo=value=>value===null||typeof value==='undefined'?'Not reported':value?'Yes':'No';
+        const rows=[
+          ['Windows status',[device.status,device.workOffline?'Work offline':''].filter(Boolean).join(' · ')||'Not reported'],
+          ['Driver',[device.driverName,device.driverManufacturer,device.driverVersion&&`v${device.driverVersion}`].filter(Boolean).join(' · ')||'Not reported'],
+          ['Driver INF / major version',[device.driverInfPath,device.driverMajorVersion].filter(Boolean).join(' · ')||'Not reported'],
+          ['Port',[device.portName,device.portMonitorName,device.portDescription,device.portProtocol].filter(Boolean).join(' · ')||'Not reported'],
+          ['Network printer endpoint',[device.portHostAddress,device.portNumber?`port ${device.portNumber}`:'',device.portSnmpEnabled===null||typeof device.portSnmpEnabled==='undefined'?'':`SNMP ${yesNo(device.portSnmpEnabled)}`].filter(Boolean).join(' · ')||'Not reported'],
+          ['Queue type / routing',[device.type,device.queueKind,device.customerPrintingAllowed===false?'Customer printing blocked':'Customer routing candidate'].filter(Boolean).join(' · ')||'Not reported'],
+          ['Default queue',yesNo(device.default)],['Shared queue',yesNo(device.isShared)],['Physical / virtual',device.isVirtual?'Virtual · blocked':'Physical candidate'],
+          ['Colour capability',yesNo(device.supportsColor)],['Duplex capability',yesNo(device.supportsDuplex)+(device.duplexMode?` · ${device.duplexMode}`:'')],
+          ['Default paper',device.paperSizeDefault||'Not reported'],['Supported paper sizes',(device.supportedPaperSizes||[]).join(', ')||'Not reported'],
+          ['Print configuration',[device.configurationColor,device.configurationPrintQuality,device.configurationMediaType,device.configurationInputBin,device.configurationOutputBin].filter(Boolean).join(' · ')||'Not reported'],
+          ['Copies / collate / N-up',[device.configurationCopies,device.configurationCollate,device.configurationNUp].filter(Boolean).join(' · ')||'Not reported'],
+          ['Device / WMI',[device.pnpDeviceManufacturer,device.pnpDeviceStatus,device.wmiAvailability&&`Availability ${device.wmiAvailability}`,device.wmiPrinterStatus&&`WMI status ${device.wmiPrinterStatus}`].filter(Boolean).join(' · ')||'Not reported'],
+          ['WMI capabilities',[...(device.wmiCapabilityDescriptions||[]),...(device.wmiCapabilities||[]).map(value=>`Code ${value}`)].join(', ')||'Not reported'],
+          ['WMI paper sizes',(device.wmiPaperSizes||[]).join(', ')||'Not reported'],
+          ['Resolution / maximum copies',[device.wmiHorizontalResolution&&`${device.wmiHorizontalResolution} × ${device.wmiVerticalResolution||'?'}`,device.wmiMaxCopies?`${device.wmiMaxCopies} copies`:null,device.wmiPrintQuality?`Quality ${device.wmiPrintQuality}`:null].filter(Boolean).join(' · ')||'Not reported'],
+          ['Driver-reported alert',[device.errorStateLabel,device.errorDescription].filter(Boolean).join(' · ')||'No alert reported'],
+          ['Paper condition',({low:'Low paper',out:'Out of paper',not_reported:'Not reported by driver'})[device.paperCondition]||device.paperCondition||'Not reported'],
+          ['Ink / toner condition',({low:'Low ink / toner',out:'Out of ink / toner',not_reported:'Not reported by driver'})[device.consumableCondition]||device.consumableCondition||'Not reported'],
+          ['Queued jobs',`${device.queuedJobCount??0} job(s)`],
+          ['Recent queued-job details',(device.queuedJobs||[]).map(job=>[`#${job.id}`,job.status,job.submitted_time?formatDate(job.submitted_time):'',job.size_bytes?`${job.size_bytes} bytes`:null].filter(Boolean).join(' · ')).join(' | ')||'No active queued jobs reported']
+        ];
+        return `<details class="pk-diagnostic-group pk-queue-diagnostic"><summary>${esc(device.name||'Windows printer queue')} · ${device.isVirtual?'VIRTUAL / BLOCKED':'physical candidate'}</summary>${rows.map(([label,value])=>`<div class="pk-diagnostic-line"><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div>`).join('')}</details>`;
+      }).join('');
+      const diagnosticsHtml=`<details class="pk-diagnostics-details"><summary>Full Windows diagnostics · ${drivers.length} drivers · ${pnpDevices.length} printer devices · ${usbDevices.length} USB references · ${detected.length} queues</summary><div class="pk-diagnostics-content">${diagnosticGroup('Installed printer drivers',drivers.slice(0,40),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Driver')}</span><strong>${esc([item.manufacturer,item.version&&`v${item.version}`,item.inf_path].filter(Boolean).join(' · ')||'Version not reported')}</strong></div>`)}${diagnosticGroup('Physical disks',diskFacts,item=>`<div class="pk-diagnostic-line"><span>${esc(item.model||'Disk')}</span><strong>${esc([item.manufacturer,item.interface_type,item.media_type,item.size_gb&&`${item.size_gb} GB`,item.status].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Storage volumes',volumeFacts,item=>`<div class="pk-diagnostic-line"><span>${esc(item.drive||'Drive')} · ${esc(item.volume_name||'')}</span><strong>${esc([item.free_gb!==null&&`${item.free_gb} GB free`,item.total_gb!==null&&`${item.total_gb} GB total`,item.file_system].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('RAM modules',memoryModules,item=>`<div class="pk-diagnostic-line"><span>${esc(item.manufacturer||'Memory module')}</span><strong>${esc([item.capacity_gb&&`${item.capacity_gb} GB`,item.configured_speed_mhz&&`${item.configured_speed_mhz} MHz`,item.speed_mhz&&`rated ${item.speed_mhz} MHz`].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Printer devices (Device Manager)',pnpDevices.slice(0,40),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'Printer device')}</span><strong>${esc([item.manufacturer,item.status,item.present===false?'Not present':'Present',item.problem_code?`Problem ${item.problem_code}`:''].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Related USB devices',usbDevices.slice(0,30),item=>`<div class="pk-diagnostic-line"><span>${esc(item.name||'USB device')}</span><strong>${esc([item.manufacturer,item.class,item.status].filter(Boolean).join(' · '))}</strong></div>`)}${diagnosticGroup('Network address details',networkFacts.slice(0,8),item=>`<div class="pk-diagnostic-line"><span>${esc(item.adapter||'Network adapter')} · IPv4 ${esc((item.ipv4_addresses||[]).join(', ')||'not reported')} · gateway ${esc((item.default_gateways||[]).join(', ')||'not reported')}</span><strong>DNS: ${esc((item.dns_servers||[]).join(', ')||'Not reported')}</strong></div>`)}<section class="pk-diagnostic-group"><b>Full Windows printer queues</b>${queueDiagnostics||'<small class="pk-diagnostics-empty">No queue details have been reported.</small>'}</section>${diagnosticGroup('Recent PrintService warnings',printWarnings.slice(0,12),item=>`<div class="pk-diagnostic-line"><span>Event ${esc(item.id)} · ${esc(item.level)}</span><strong>${esc(item.time_utc?formatDate(item.time_utc):item.provider||'Time not reported')}</strong></div>`,'No warnings reported, or the Windows operational log is unavailable.')}</div></details>`;
       const detectedHtml=online&&detected.length?detected.map(device=>{
         const existing=printers.find(printer=>printer.capabilities?.local_printer_name===device.name&&(!printer.capabilities?.agent_device_id||printer.capabilities.agent_device_id===agent.device_id));
         const existingPortMatches=!existing || !existing.capabilities?.detected_port || !device.portName || existing.capabilities.detected_port===device.portName;

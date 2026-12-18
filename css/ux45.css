@@ -54,3 +54,28 @@ html[data-theme="dark"] .pair-return-button{background:#1b4052;border-color:#376
 @media(max-width:1000px){.business-actions-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.print-flow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.business-hero{grid-template-columns:1fr}.business-hero-metric{grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}.business-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.business-action-card{min-height:136px;padding:12px}.business-shop-grid{grid-template-columns:1fr}.settings-directory{grid-template-columns:1fr}.settings-directory-card{min-height:75px}.pair-top{gap:6px;padding:0 12px}.pair-back-link{margin-right:0;padding:7px 9px;font-size:10px}.secure-label{white-space:nowrap}.print-flow-steps{grid-template-columns:1fr 1fr}}
 @media(max-width:420px){.business-hero-actions .button{flex:1 1 100%}.business-hero-metric{padding:11px;gap:4px 8px}.business-hero-metric b{font-size:21px}.business-action-card{min-height:145px}.pair-brand{font-size:15px}.pair-brand img{width:29px;height:29px}.secure-label{font-size:7px}}
+
+/* Full laptop + printer diagnostics: readable on admin phones and desktops. */
+.pk-diagnostics-details{margin-top:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface);overflow:hidden}
+.pk-diagnostics-details>summary{display:flex;align-items:center;gap:9px;min-height:46px;padding:12px 14px;color:var(--ink);font-size:11px;font-weight:850;cursor:pointer;list-style:none}
+.pk-diagnostics-details>summary::-webkit-details-marker,.pk-queue-diagnostic>summary::-webkit-details-marker{display:none}
+.pk-diagnostics-details>summary:before{content:'+';display:grid;place-items:center;width:21px;height:21px;flex:0 0 21px;border:1px solid var(--line);border-radius:7px;background:var(--surface-soft);color:var(--blue);font-size:15px}
+.pk-diagnostics-details[open]>summary:before{content:'−'}
+.pk-diagnostics-content{display:grid;gap:11px;padding:0 12px 13px}
+.pk-diagnostic-group{min-width:0;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--surface-soft)}
+.pk-diagnostic-group>b{display:block;margin-bottom:7px;color:var(--ink);font-size:10px;font-weight:850;letter-spacing:.015em}
+.pk-diagnostic-line{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:10px;line-height:1.45}
+.pk-diagnostic-line:first-of-type{border-top:0}
+.pk-diagnostic-line>span{min-width:0;color:var(--muted);overflow-wrap:anywhere}
+.pk-diagnostic-line>strong{min-width:0;color:var(--ink);font-weight:700;text-align:right;overflow-wrap:anywhere}
+.pk-diagnostics-empty{display:block;padding:5px 0;color:var(--muted);font-size:10px;line-height:1.5}
+.pk-queue-diagnostic{margin-top:7px;padding:0;background:var(--surface);overflow:hidden}
+.pk-queue-diagnostic>summary{display:flex;align-items:center;gap:8px;padding:10px 11px;color:var(--ink);font-size:10px;font-weight:800;cursor:pointer;list-style:none}
+.pk-queue-diagnostic>summary:before{content:'＋';color:var(--blue);font-size:12px}
+.pk-queue-diagnostic[open]>summary:before{content:'−'}
+.pk-queue-diagnostic>.pk-diagnostic-line{margin:0 10px}
+html[data-theme="dark"] .pk-diagnostics-details,html[data-theme="dark"] .pk-queue-diagnostic{background:#172d3b;border-color:#365363}
+html[data-theme="dark"] .pk-diagnostic-group{background:#1c3544;border-color:#365363}
+html[data-theme="dark"] .pk-queue-diagnostic{background:#172d3b}
+html[data-theme="dark"] .pk-diagnostics-details>summary:before{background:#203b4a;border-color:#365363}
+@media(max-width:600px){.pk-diagnostics-content{padding:0 9px 10px}.pk-diagnostic-group{padding:9px}.pk-diagnostic-line{grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:7px;font-size:9px}.pk-diagnostics-details>summary{font-size:10px}.pk-queue-diagnostic>summary{font-size:9px}}

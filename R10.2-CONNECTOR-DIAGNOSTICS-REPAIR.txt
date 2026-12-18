@@ -1,0 +1,36 @@
+PRINTKIOSK R10.2 - CONNECTOR DIAGNOSTICS AND PAIRING REPAIR
+
+WHAT WAS WRONG
+- The Windows scheduled task used MultipleInstances=IgnoreNew.
+- The installer replaced connection.json and started the task without stopping a connector process that might already be running.
+- The PowerShell agent loads connection.json once at process startup. An older process could therefore keep reporting with old in-memory pairing credentials.
+- The R10.1 agent already had a device_facts collection and heartbeat payload, and the live Supabase RPC already accepts and stores p_device_facts. The supplied laptop log did not contain the current agent's expected WINDOWS / HARDWARE SUMMARY section, and Supabase had not accepted a heartbeat.
+
+R10.2 CHANGES
+- The installer stops the existing scheduled task and stops only PowerShell processes running this exact PrintKiosk-Agent.ps1 path.
+- It verifies that the previous connector process has stopped before registering and starting the current task. It does not silently start a second connector when a stale process remains.
+- It logs the approved device ID prefix and connector version, never the agent secret or its hash.
+- It waits for the first scan and first Supabase heartbeat result, then prints a FIRST CONNECTOR DIAGNOSTICS section. It no longer treats successful task registration alone as proof that the report was accepted.
+- The agent reports computer manufacturer/model, OS/build/architecture, CPU and logical processor counts, RAM and RAM modules, BIOS/mainboard metadata, all fixed storage volumes, physical disk inventory, PowerShell, uptime, Print Spooler, active network adapters, IPv4/gateway/DNS, printer drivers, Device Manager printer devices, related USB devices, recent PrintService warnings and printer queue/capability/configuration details.
+- The admin Devices & QR card now shows full printer queue details, including driver/version, port/protocol/endpoint, colour/duplex, paper sizes, driver/WMI capabilities, alerts, consumable/paper state and queued-job metadata.
+- The Repair action downloads the current agent and installer, checks that the local connection.json device ID matches the approved device ID shown in the admin workspace, stops the stale instance, then reinstalls the background task. It reuses the existing pairing; it does not create a new QR.
+- Updated all static asset and service-worker cache identifiers to pk-20261218-r10.2-diagnostics.
+
+SUPABASE
+- No database migration was needed. The live report_printkiosk_agent_v4 RPC already accepts p_device_facts jsonb and persists it into device_agents.device_facts.
+- The inspected Campus Hall / Charlie pairing session has a matching, unrevoked credential. The corresponding device_agents row had no accepted heartbeat and empty device_facts at inspection time.
+
+VALIDATION PERFORMED
+- JavaScript syntax checks passed for all 15 JavaScript files.
+- The generated Repair batch was checked for a UTF-16LE PowerShell -EncodedCommand payload, the expected approved device ID check, the correct root scheduled-task path, and both script downloads.
+- The live Supabase report RPC signature and pairing/credential match were inspected.
+
+NOT YET VERIFIED ON THE SHOP LAPTOP
+- This environment does not provide the user's Windows laptop, so the PowerShell scripts could not be executed on that hardware here.
+- The next live acceptance check is running the R10.2 Repair file on the paired laptop and verifying that the log records both WINDOWS / HARDWARE SUMMARY and Supabase heartbeat accepted, and that the admin phone shows the corresponding facts.
+- The supplied laptop currently reports only four virtual queues (OneNote, XPS, Print to PDF and Fax) and zero physical queues. Those virtual queues remain blocked. A physical printer must be installed before physical printer capabilities or an actual printed test page can be verified.
+
+SECURITY / PRIVACY
+- No service-role key, agent secret or credential hash is printed in the logs or admin UI.
+- PnP instance IDs are not rendered in the admin diagnostics view.
+- Hardware and local-network diagnostics are intended for the authenticated business workspace, not the public customer QR page.
