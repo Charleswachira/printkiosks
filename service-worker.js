@@ -1,5 +1,5 @@
 /* PrintKiosk static-shell cache. Authenticated Supabase/API responses are never cached. */
-const BUILD = 'pk-20261218-r10.2-diagnostics';
+const BUILD = 'pk-20261218-r10.3-full-printer-check';
 const CACHE_NAME = `printkiosk-shell-${BUILD}`;
 const V = `?v=${BUILD}`;
 const APP_SHELL = [
@@ -22,6 +22,25 @@ self.addEventListener('activate', event => {
     .then(() => self.clients.claim()));
 });
 
+async function cacheCloneSafely(cacheKey, response) {
+  if (!response || !response.ok || response.type !== 'basic' || response.bodyUsed) return;
+  let copy;
+  try {
+    // Clone synchronously before any consumer can read the original body.
+    copy = response.clone();
+  } catch (error) {
+    // A response already consumed elsewhere must never break the live request.
+    return;
+  }
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(cacheKey, copy);
+  } catch (error) {
+    // Caching is optional. A cache failure must not turn a successful network
+    // response into a failed page load.
+  }
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -34,10 +53,8 @@ self.addEventListener('fetch', event => {
     cacheUrl.hash = '';
     const cacheKey = cacheUrl.href;
     const isCustomerPortal = cacheUrl.pathname.endsWith('/customer.html');
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok && response.type === 'basic') {
-        caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, response.clone()));
-      }
+    event.respondWith(fetch(request).then(async response => {
+      await cacheCloneSafely(cacheKey, response);
       return response;
     }).catch(async () => {
       const cached = await caches.match(cacheKey);
@@ -53,8 +70,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    if (response.ok && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(async response => {
+    await cacheCloneSafely(request, response);
     return response;
   })));
 });

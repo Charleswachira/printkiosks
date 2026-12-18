@@ -1,5 +1,5 @@
 
-/* pk-20261218-r10.2-diagnostics Business workspace, settings directory and pairing return paths. */
+/* pk-20261218-r10.3-full-printer-check Business workspace, settings directory and pairing return paths. */
 .business-hero{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;align-items:stretch;padding:clamp(20px,3vw,30px);margin:18px 0;border:1px solid var(--line);border-radius:22px;background:linear-gradient(125deg,var(--surface),var(--surface-soft));box-shadow:var(--shadow-sm)}
 .business-hero-main h2{margin:9px 0 5px;font-size:clamp(25px,3.2vw,36px);letter-spacing:-.055em}
 .business-hero-main>p{margin:0;color:var(--muted);font-size:12px}

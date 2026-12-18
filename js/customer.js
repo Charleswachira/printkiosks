@@ -1,5 +1,5 @@
-import { APP_CONFIG } from './config.js?v=pk-20261218-r10.2-diagnostics';
-import { supabase, initializeSupabase } from './supabase.js?v=pk-20261218-r10.2-diagnostics';
+import { APP_CONFIG } from './config.js?v=pk-20261218-r10.3-full-printer-check';
+import { supabase, initializeSupabase } from './supabase.js?v=pk-20261218-r10.3-full-printer-check';
 
 const host = document.querySelector('#customer-content');
 const params = new URLSearchParams(location.search);

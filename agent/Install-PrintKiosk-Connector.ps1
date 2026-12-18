@@ -75,7 +75,7 @@ Write-InstallLog 'Requested start of the refreshed background connector.'
 # not report success merely because Windows accepted the scheduled task.
 $freshLines = @()
 $firstHeartbeatLine = $null
-$deadline = (Get-Date).AddSeconds(35)
+$deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline -and -not $firstHeartbeatLine) {
   if (Test-Path -LiteralPath $LogFile) {
     $tail = @(Get-Content -LiteralPath $LogFile -Tail 220 -ErrorAction SilentlyContinue)
@@ -85,7 +85,7 @@ while ((Get-Date) -lt $deadline -and -not $firstHeartbeatLine) {
         catch { $false }
       } else { $false }
     })
-    $firstHeartbeatLine = $freshLines | Where-Object { $_ -match 'Supabase heartbeat accepted|Connection problem:' } | Select-Object -Last 1
+    $firstHeartbeatLine = $freshLines | Where-Object { $_ -match 'PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted|Connection problem:' } | Select-Object -Last 1
   }
   if (-not $firstHeartbeatLine) { Start-Sleep -Seconds 1 }
 }
@@ -104,15 +104,15 @@ if ($freshLines.Count -gt 0) {
   Write-Host 'The new agent has not written its first scan yet. Open the diagnostic log below.'
 }
 if (-not $firstHeartbeatLine) {
-  Write-Host 'No first heartbeat result arrived within 35 seconds. The task may still be collecting diagnostics.' -ForegroundColor Yellow
-} elseif ($firstHeartbeatLine -match 'Supabase heartbeat accepted') {
+  Write-Host 'No printer inventory acceptance or Supabase error was logged within 60 seconds. The connector may still be scanning; open the log and check for the next report line.' -ForegroundColor Yellow
+} elseif ($firstHeartbeatLine -match 'PRINTER INVENTORY REPORT ACCEPTED|FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE|Supabase heartbeat accepted') {
   Write-Host 'The admin report was accepted by Supabase.' -ForegroundColor Green
 } else {
   Write-Host 'The first report was rejected. The exact response is shown above; do not create another pairing QR.' -ForegroundColor Yellow
 }
 Write-Host '---------------------------------------------'
 Write-Host ('Diagnostic log: ' + $LogFile)
-Write-Host 'The admin workspace will display the complete report after an accepted heartbeat.'
+Write-Host 'The printer inventory is sent first. Extended hardware diagnostics may continue in the background and upload when collection finishes.'
 $RemoveScript = Join-Path -Path $Root -ChildPath 'Remove-PrintKiosk-Connector.ps1'
 Write-Host ('To remove auto-start later, run: {0}' -f $RemoveScript)
 Write-Host ''

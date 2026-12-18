@@ -53,3 +53,14 @@ Live database migration and resolver checks are complete. The live GitHub Pages 
 - Confirmed the Overview QR setup step now reads the shop-desk QR token and live agent heartbeat.
 - JavaScript syntax, local asset references, manifest JSON and ZIP integrity are rechecked in this hotfix.
 - Native Windows PowerShell execution, Task Scheduler installation and the reported live dashboard navigation issue are not certified by this environment. The reported dashboard error still needs its exact browser message / console output for a reliable repair.
+
+
+## R10.3 full printer-check QA
+- `app.js` array normalisation handles `[]`, `{}`, scalar strings and null values before printer diagnostics call `.join()` or `.map()`. The date formatter now passes validated Date objects, fixing invalid-date render failures.
+- Service-worker network response caching clones synchronously and treats cache writes as best-effort.
+- Laptop command SQL is recorded as migrations `20261218160816` / `agent_commands_full_printer_check` and `20261218161246` / `agent_command_expiry_recovery`; manager request and result RPC permissions were inspected after deployment. Pending/claimed commands expire safely after two minutes and are not replayed automatically if they were physical test requests.
+- The live device record reported hardware facts successfully: HP ProBook 11 G2, Windows 10 Home build 19045, Intel i3-6100U, memory/storage/network details, printer driver inventory and four blocked virtual queues. No physical queue was reported. The live agent remained on `r10.2-diagnostics` when the R10.3 source was packaged.
+- R10.3 checks both installed spooler queues and present Plug-and-Play printer-like hardware on startup and on admin-requested scans. Hardware visibility without an installed queue is reported separately; neither PnP presence nor queue detection alone makes a printer customer-ready.
+- Static QA run after the final edits: 135 checks passed, zero failed. These include Node syntax checks for JavaScript modules and inline scripts, local HTML asset references, manifest JSON, CSS brace balance, app/service-worker repair assertions and representative `asList` test vectors. PowerShell source strings/comments/brackets were statically balanced. The ZIP archive integrity test passed.
+- Supabase migration records and RPC execute privileges were checked after both R10.3 migrations were applied. No customer-facing table or existing business data was reset.
+- Not verified in this environment: native Windows PowerShell parser/runtime, Windows command polling end-to-end, USB/Wi-Fi hardware detection on a physical printer, and actual paper output. Do not treat package checks as proof of these live operations.

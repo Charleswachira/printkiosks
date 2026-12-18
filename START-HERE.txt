@@ -1,4 +1,4 @@
-PRINTKIOSK R10 — ETLAS SHOP-DESK BUILD
+PRINTKIOSK R10.3 — ETLAS FULL DIAGNOSTICS & PRINTER CHECK BUILD
 
 HOSTING
 - GitHub Pages project site: https://charleswachira.github.io/printkiosk/
@@ -10,7 +10,7 @@ THE THREE-DEVICE FLOW
 1. On the shop laptop, open PrintKiosk, sign in, choose the correct business and shop, then open Devices & QR. Create the temporary laptop-pairing QR on that laptop.
 2. On the admin phone, use the normal Camera app to scan the temporary QR. Check the computer name and shop before approving it.
 3. Return to the laptop. Download the one-file .bat setup created after approval and run it. It installs the connector for the current signed-in Windows account using Task Scheduler. The connector starts automatically at Windows sign-in and writes its log to %LOCALAPPDATA%\PrintKiosk\logs\connector.log.
-4. The first successful Supabase heartbeat confirms that the laptop connector is installed and connected. Refresh Devices & QR on the admin phone.
+4. The first successful Supabase heartbeat confirms that the laptop connector is installed and connected. After publishing a new release, open Devices & QR on the shop laptop and use “Update / repair connector on this laptop” on its existing computer card. This checks the saved approved device ID, updates the PowerShell files and restarts the same pairing; it does not create a new QR. Refresh Devices & QR on the admin phone afterward.
 5. Open the online laptop card and choose “Create / show customer QR for this desk”. This is the second, permanent QR. It belongs to the shop desk, not an individual printer. It remains the same when printers are added, replaced, moved or mapped to another authorised laptop at that desk.
 6. Use the second phone as a customer device. Open its Camera app and scan the permanent customer QR. Customers do not need a PrintKiosk account or app installation.
 7. The customer page checks the live desk configuration. One eligible printer is selected automatically; if several are eligible, the customer chooses. Only mapped physical queues that are currently present on a live laptop and have passed a staff-confirmed physical test are offered.
@@ -35,25 +35,23 @@ IF THE SHOP HAS NO PRINTER YET
 - The live shop QR should show “No available printer right now” until a physical queue is mapped and tested. It must not accept a paid order to a nonexistent printer.
 
 WINDOWS CONNECTOR DIAGNOSTICS
-- The connector reports Windows edition/version/build, computer make/model, CPU, memory, system drive capacity/free space, uptime, PowerShell version, Print Spooler health, active physical network adapters, local IPv4/gateway/DNS configuration, installed printer drivers, Device Manager printer devices, related USB devices, recent PrintService warning metadata, and detailed queue/driver/port/capability information.
+- The connector reports Windows edition/version/build, computer make/model, CPU, memory modules, system drive and all fixed-volume capacity/free space, physical disks, uptime, PowerShell version, Print Spooler health, active physical network adapters, local IPv4/gateway/DNS configuration, installed printer drivers, Device Manager printer devices, a separate Plug-and-Play printer-hardware scan (including likely USB/network printer candidates before a queue exists), related USB devices, recent PrintService warning metadata, and detailed queue/driver/port/capability information.
 - The dashboard's “Full Windows diagnostics” section shows the additional driver, PnP, USB, network and warning inventory. The connector prints a detailed first report to its foreground window or background log and then continues the normal 20-second heartbeat.
 - Diagnostics are visible to authorised business users. Network diagnostics include private LAN addresses and gateway/DNS details; install the connector only on a computer the shop owns or is authorised to manage.
 - Document names and full PrintService event messages are not uploaded. Queue-job telemetry is limited to status, job id, size and submitted time.
 - The connector runs in the signed-in Windows user session, not as LocalSystem, because it needs access to that user's printer queues. Use agent/Remove-PrintKiosk-Connector.ps1 to remove its scheduled auto-start; this does not delete Supabase business, printer or order data.
 
-PHYSICAL TEST WHEN YOU HAVE ACCESS TO A PRINTER
-- Keep the normal background connector installed and running.
-- From PowerShell, run a one-off isolated test using the exact queue name shown in the dashboard:
-  & "$env:LOCALAPPDATA\PrintKiosk\PrintKiosk-Agent.ps1" -TestPrinter "EXACT WINDOWS QUEUE NAME"
-- This mode only enumerates queues and sends a local test page. It does not send a heartbeat or claim a customer job. Virtual queues are blocked.
-- Confirm that paper physically came out of the intended device. Then return to Devices & QR and click “Confirm printed test page” on the matching record.
-- Once the printer is verified and the laptop is online, refresh the live shop QR on the second phone. The same desk QR now resolves to the available printer without generating a new label.
+PHYSICAL PRINTER TEST FROM THE ADMIN PHONE
+- Keep the R10.3 background connector installed and running.
+- In Devices & QR on the admin phone, tap “Scan printers now”. The laptop checks both the Windows spooler queues and current Plug-and-Play printer hardware. If Windows sees printer hardware but no print queue exists, the dashboard reports that separately; install the manufacturer driver and finish adding the printer in Windows before linking. Newly detected physical queues can then be linked to an existing printer record or registered. Virtual queues are identified and blocked.
+- On the linked printer card, tap “Send physical test page”. The paired laptop re-checks the selected queue, sends a test page and reports whether Windows accepted it.
+- Confirm only after paper physically comes out of the intended device. The printer is not marked test-verified if you cannot confirm the physical output.
+- A local PowerShell fallback remains available: & "$env:LOCALAPPDATA\PrintKiosk\PrintKiosk-Agent.ps1" -TestPrinter "EXACT WINDOWS QUEUE NAME". This is an isolated local test and does not send a heartbeat or claim a customer job.
 
-SUPABASE DATABASE CHANGE REQUIRED
-- Apply supabase/migrations/202612180001_shop_desk_customer_qr.sql to the existing Supabase project before using the permanent shop-desk QR.
-- This migration is additive: it adds/backfills stations.customer_qr_token and creates resolve_printkiosk_station(uuid). It does not drop, truncate or replace businesses, shops, printers, jobs, files, policies, payment data or existing print-job RPCs.
-- Apply it in the Supabase SQL Editor after reviewing it. Keep all earlier migrations. Do not reset the project or replace existing policies/functions.
-- The resolver returns only internal printer route tokens whose queue is attached to a live agent for that desk, currently present in its report and explicitly test-verified. It never returns a virtual queue.
+SUPABASE DATABASE STATUS
+- The shop-desk customer QR migration and the R10.3 remote laptop-command/recovery migrations have already been applied to the connected Supabase project. No database action is required for this website/connector update.
+- The migration source files are included under supabase/migrations for review. This repository snapshot does not contain the complete migration history for the live project. Do not run “supabase db push” from this package; it could not reconcile the full existing migration history.
+- The shop-desk resolver returns only internal printer route tokens whose queue is attached to a live agent for that desk, currently present in its report and explicitly test-verified. It never returns a virtual queue.
 
 CONTACT
 PrintKiosk by Etlas Enterprise · 0712 131 275
@@ -66,5 +64,14 @@ EXISTING INTEGRATIONS AND SECRETS
 RELEASE CHECKS AND LIMITS
 - JavaScript modules, HTML inline scripts, local asset references, manifest JSON and CSS brace balance are checked in the release process.
 - The bundled QR engine is checked by generating and decoding the QR payloads locally. A physical phone-camera scan is still part of the owner's acceptance test.
-- The new additive SQL migration is already applied to the current project. For a fresh project, apply it before shop-desk QR resolution can work.
+- The additive shop-desk and remote-command SQL migrations are already applied to the current project. Do not rerun migrations or reset the database for this website update.
 - Live Supabase/RLS behaviour, Google OAuth, Daraja sandbox, Windows PowerShell execution and physical print output must be tested on the owner's accounts/devices. The PowerShell scripts are statically reviewed in this build environment and are not executed on native Windows here.
+
+
+R10.3 — FULL REMOTE PRINTER CHECKS
+- The background connector performs a Windows queue scan immediately and uploads the queue inventory before starting slower BIOS, hardware, storage and network collection in a separate PowerShell job. It then uploads the completed full diagnostics report.
+- The admin Devices & QR page now has “Scan printers now” and “Refresh full diagnostics” actions. These send authenticated commands to the already paired laptop; no new pairing QR is required.
+- A physical test page is a separate owner/manager action. Link the detected physical queue to the printer record, choose “Send physical test page” on the admin phone, then confirm only after paper physically comes out. Fax, OneNote, XPS, PDF and other virtual queues are always blocked.
+- The first heartbeat can be faster than the extended diagnostics scan. The installer waits up to 60 seconds for the first accepted queue report or an explicit connection error; extended diagnostics continue in the background.
+- The database migrations `20261218160816_agent_commands_full_printer_check.sql` and `20261218161246_agent_command_expiry_recovery.sql` add the private laptop-command queue, manager-only request/result RPCs, and safe expiry for abandoned commands. Both have already been applied to the connected project; for another project, apply migrations in chronological order.
+- The setup percentage remains below 100% until a physical printer queue is found, mapped and a real paper test is confirmed. A list of virtual Windows queues does not count as printer readiness.

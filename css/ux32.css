@@ -1,4 +1,4 @@
-/* PrintKiosk pk-20261218-r10.2-diagnostics — simplified physical setup and cleaner responsive hierarchy. */
+/* PrintKiosk pk-20261218-r10.3-full-printer-check — simplified physical setup and cleaner responsive hierarchy. */
 #app-view .page-heading p { max-width: 780px; font-size: 13px; line-height: 1.65; }
 #app-view .panel { margin-top: 18px; border-radius: 17px; }
 #app-view .panel-header { padding: 18px 20px 12px; }

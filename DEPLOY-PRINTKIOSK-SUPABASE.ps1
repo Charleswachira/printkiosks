@@ -1,9 +1,10 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $ProjectRef = 'ptkstyazbtzjqfcglunu'
 
 Write-Host ''
 Write-Host 'PRINTKIOSK · DATABASE + DARAJA SETUP' -ForegroundColor Cyan
-Write-Host 'This script adds the M-Pesa ledger and deploys the three secure Edge Functions.'
+Write-Host 'This script configures Daraja secrets and deploys the three secure Edge Functions.'
+Write-Host 'It intentionally does not run supabase db push: this project already has live schema history that is not fully bundled in this repository.'
 Write-Host 'It does not delete, reset, or recreate your existing PrintKiosk business data.'
 Write-Host ''
 
@@ -39,9 +40,9 @@ Write-Host 'Supabase may ask for the database password you created for this proj
 if ($LASTEXITCODE -ne 0) { throw 'Could not link the existing Supabase project.' }
 
 Write-Host ''
-Write-Host 'STEP 3 / 4 · Apply pending additive database migrations (including the shop-desk QR migration)' -ForegroundColor Cyan
-& supabase db push --project-ref $ProjectRef
-if ($LASTEXITCODE -ne 0) { throw 'The database migration did not complete. Do not continue until the error is resolved.' }
+Write-Host 'STEP 3 / 4 · Preserve the existing database schema' -ForegroundColor Cyan
+Write-Host 'The required shop-desk QR and R10.3 laptop-command migrations have already been applied to the connected project.' -ForegroundColor Green
+Write-Host 'No database push, reset, table recreation or data migration will be run by this deployment script.'
 
 Write-Host ''
 Write-Host 'STEP 4 / 4 · Configure Daraja credentials' -ForegroundColor Cyan
@@ -94,7 +95,7 @@ foreach ($functionName in @('mpesa-stk-push','mpesa-query','mpesa-callback')) {
 }
 
 Write-Host ''
-Write-Host 'Supabase migration, Daraja secrets and Edge Functions are deployed.' -ForegroundColor Green
+Write-Host 'Existing database preserved; Daraja secrets and Edge Functions are deployed.' -ForegroundColor Green
 Write-Host 'Next: upload the website contents to the existing GitHub Pages repository, then test with a sandbox payment.'
 Write-Host 'Never paste a Daraja secret, Supabase secret key or database password into js/config.js.'
 Write-Host ''

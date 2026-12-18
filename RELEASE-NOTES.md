@@ -70,3 +70,14 @@ QA RECORD
 - Expanded the authenticated admin Devices & QR view with full printer queue configuration, capabilities, port and WMI details, alerts, paper/consumable reporting and queued-job metadata.
 - Rebuilt Repair / start connector so it checks the local approved device ID, downloads the current PowerShell agent and installer, terminates stale instances safely, and restarts the existing pairing without creating another QR.
 - No Supabase migration was required: the existing report RPC already persists the `p_device_facts` object.
+
+
+## R10.3 full diagnostics and remote printer checks
+- Normalised JSON array-or-object values before rendering printer paper sizes, capabilities, queued jobs and network address fields. The empty-object `wmiPaperSizes` response from Windows PowerShell 5.1 no longer throws during Devices & QR rendering.
+- Repaired the service-worker cache path so it synchronously clones an unused response before any asynchronous cache operation. Cache failures are non-fatal and cannot interrupt a successful network response.
+- Added a private, credential-checked laptop command queue with manager-only request/result reads. Admin phone actions can request an immediate Windows printer scan, start full diagnostics, or request a test page on a mapped physical queue. The laptop agent polls commands using its existing pairing secret hash.
+- The connector now sends the fast printer inventory heartbeat before launching longer BIOS, RAM, storage, network, PnP, driver and PrintService diagnostics in a separate PowerShell job. It uploads the completed report when available and continues servicing printer scans and commands.
+- A physical test page is sent only after an explicit manager action and only to a queue re-validated by the laptop as physical. The dashboard asks the attendant to confirm that paper physically came out before marking the printer test-verified.
+- Fixed command completion handling so failures are returned to the admin workspace instead of leaving a claimed command without a result.
+- Current shop laptop has four virtual queues and zero physical Windows printer queues; therefore the 5/6 checklist (83%) is the correct state until an actual printer is installed, mapped and physically tested.
+- Static JavaScript, asset and archive checks are performed for this package. Native Windows PowerShell execution, a live phone-to-laptop command round-trip and physical print output cannot be run in this Linux build environment and remain acceptance tests on the shop laptop.

@@ -5,13 +5,19 @@ $script:LogPath = Join-Path $env:LOCALAPPDATA 'PrintKiosk\logs\connector.log'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ConfigPath = Join-Path $Root 'connection.json'
-$Version = 'r10.2-diagnostics'
+$Version = 'r10.3-full-printer-check'
 $IntervalSeconds = 20
 $script:Printers = @()
 $script:LastHeartbeat = [DateTime]::MinValue
 $script:LastAttempt = [DateTime]::MinValue
 $script:DeviceFacts = @{}
 $script:HasShownFullDiagnostics = $false
+$script:LastCommandPoll = [DateTime]::MinValue
+$script:DiagnosticsJob = $null
+$script:DiagnosticsJobStartedAt = $null
+$script:LastFullDiagnostics = [DateTime]::MinValue
+$script:ReportedQueueCount = 0
+$script:ReportedPhysicalQueueCount = 0
 
 function Write-Info([string]$Message) {
   if ($script:BackgroundMode) {
@@ -29,6 +35,37 @@ function Get-SecretHash {
   try { return ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant() }
   finally { $sha.Dispose() }
 }
+function Get-PrinterHardwareInventory {
+  # Device Manager discovery is separate from the Windows spooler queue scan.
+  # This catches a USB/network printer that Windows sees as hardware even when
+  # its vendor print driver has not yet created a usable queue.
+  $items = @()
+  $seen = @{}
+  $pattern = '(?i)(printer|printing support|print queue|epson\s+(?:ecotank|workforce|expression|stylus|et[- ]?\d{3,5}|wf[- ]?\d{3,5}|l\d{3,5}|m\d{3,5})|canon\s+(?:pixma|maxify|imageclass|i-sensys|lbp|mf[- ]?\d{3,5}|g\d{3,5}|ts\d{3,5}|tr\d{3,5})|(?:hp|hewlett[- ]packard)\s+(?:laserjet|deskjet|officejet|smart tank|color laserjet|neverstop)|brother\s+(?:hl|dcp|mfc|pt)[- ]?\d{3,5}|xerox\s+(?:versalink|workcentre|phaser)|kyocera\s+ecosys|ricoh\s+(?:sp|mp|im|aficio)|pantum\s+(?:p|m)\d{3,5}|zebra\s+zd\d{3,5}|lexmark\s+(?:ms|mx|cs|cx)\d{3,5}|star micronics.*(?:tsp|mcp))'
+  try {
+    $devices = @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object {
+      ($_.Class -match '(?i)printer|printqueue') -or ([string]$_.FriendlyName -match $pattern)
+    } | Select-Object -First 80)
+    foreach ($device in $devices) {
+      $instanceId = [string]$device.InstanceId
+      $key = if ($instanceId) { $instanceId } else { [string]$device.FriendlyName }
+      if (-not $key -or $seen.ContainsKey($key)) { continue }
+      $seen[$key] = $true
+      $items += [pscustomobject]@{
+        name = [string]$device.FriendlyName
+        manufacturer = [string]$device.Manufacturer
+        status = [string]$device.Status
+        class = [string]$device.Class
+        instance_id = $instanceId
+        problem_code = if ($null -ne $device.ProblemCode) { [int]$device.ProblemCode } else { $null }
+        present = $true
+        source = 'Windows Plug and Play / Device Manager'
+      }
+    }
+  } catch { }
+  return @($items)
+}
+
 function Get-DeviceFacts {
   $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue
   $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction SilentlyContinue
@@ -123,6 +160,7 @@ function Get-DeviceFacts {
       [pscustomobject]@{ name=[string]$_.FriendlyName; manufacturer=[string]$_.Manufacturer; status=[string]$_.Status; problem_code=[int]$_.ProblemCode; present=[bool]$_.Present }
     })
   } catch { }
+  $printerHardwareDevices = @(Get-PrinterHardwareInventory)
   $usbPrinterDevices = @()
   try {
     $usbPrinterDevices = @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object { $_.Class -match 'USB' -and ($_.FriendlyName -match 'printer|Epson|Canon|HP|Brother|Xerox|Kyocera|Ricoh|Pantum') } | Select-Object -First 30 | ForEach-Object {
@@ -170,10 +208,13 @@ function Get-DeviceFacts {
     network_ip_configuration = $ipConfigurations
     installed_printer_drivers = $printerDrivers
     printer_pnp_devices = $pnpPrinters
+    printer_hardware_devices = $printerHardwareDevices
+    printer_hardware_device_count = [int]$printerHardwareDevices.Count
     related_usb_printer_devices = $usbPrinterDevices
     recent_print_service_warnings = $printEvents
-    windows_printer_queue_count = [int]$script:Printers.Count
-    physical_printer_queue_count = [int](@($script:Printers | Where-Object { -not $_.isVirtual }).Count)
+    windows_printer_queue_count = [int]$script:ReportedQueueCount
+    physical_printer_queue_count = [int]$script:ReportedPhysicalQueueCount
+    diagnostics_status = 'complete'
     collected_at = (Get-Date).ToUniversalTime().ToString('o')
     collection_source = 'Windows system, PowerShell, network adapter and printer inventory'
   }
@@ -390,8 +431,10 @@ function Show-DeviceFacts {
   Write-Info ("INSTALLED PRINTER DRIVERS · {0}" -f $drivers.Count)
   foreach ($driver in ($drivers | Select-Object -First 20)) { Write-Info ("  {0} | {1} | version {2}" -f $driver.name,$driver.manufacturer,$driver.version) }
   $pnp = @($facts.printer_pnp_devices | Where-Object { $_ })
+  $hardware = @($facts.printer_hardware_devices | Where-Object { $_ })
   $usb = @($facts.related_usb_printer_devices | Where-Object { $_ })
-  Write-Info ("DEVICE MANAGER · {0} printer device(s) | {1} related USB device(s)" -f $pnp.Count,$usb.Count)
+  Write-Info ("DEVICE MANAGER · {0} printer-class device(s) | {1} printer-hardware candidate(s) | {2} related USB device(s)" -f $pnp.Count,$hardware.Count,$usb.Count)
+  foreach ($device in $hardware) { Write-Info ("  Printer hardware candidate: {0} | {1} | {2} | {3}" -f $device.name,$device.manufacturer,$device.class,$device.status) }
   foreach ($device in $pnp) { Write-Info ("  Printer PnP: {0} | {1} | {2} | present {3}" -f $device.name,$device.manufacturer,$device.status,$device.present) }
   foreach ($device in $usb | Select-Object -First 15) { Write-Info ("  USB: {0} | {1} | {2}" -f $device.name,$device.manufacturer,$device.status) }
   $events = @($facts.recent_print_service_warnings | Where-Object { $_ })
@@ -417,40 +460,218 @@ function Show-Printers {
   else { Write-Info ("Use test 1 through test {0} for a physical test page. Virtual queues do not use a number." -f $physicalIndex) }
 }
 function Send-TestPage([int]$Number) {
-  $physicalPrinters = @($script:Printers | Where-Object { -not $_.isVirtual })
+  $physicalPrinters = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' })
   $index = $Number - 1
-  if ($index -lt 0 -or $index -ge $physicalPrinters.Count) { if ($physicalPrinters.Count -gt 0) { Write-Info ('Invalid physical printer number. Choose 1 to ' + $physicalPrinters.Count + ' from the PHYSICAL CANDIDATE list above.') } else { Write-Info 'Windows has not detected a physical printer queue yet. Install the Epson driver, then type refresh.' }; return }
+  if ($index -lt 0 -or $index -ge $physicalPrinters.Count) {
+    $reason = if ($physicalPrinters.Count -gt 0) { 'Invalid physical printer number.' } else { 'Windows has not detected a physical printer queue. Virtual queues are blocked.' }
+    Write-Info $reason
+    return @{ ok=$false; windows_accepted=$false; message=$reason }
+  }
   $target = $physicalPrinters[$index]
   $testText = @('PRINTKIOSK PRINTER CONNECTION TEST',('Shop: ' + [string]$script:Config.shopName),('Computer: ' + [string]$env:COMPUTERNAME),('Printer: ' + [string]$target.name),('Driver: ' + [string]$target.driverName),('Time: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')),'','If this page came out of the printer, the physical connection is verified.') -join [Environment]::NewLine
-  try { $testText | Out-Printer -Name ([string]$target.name) -ErrorAction Stop; Write-Info ("Windows accepted a test page for '{0}'. Confirm that paper physically came out." -f $target.name) }
-  catch { Write-Info ("Test print failed: {0}" -f $_.Exception.Message) }
+  try {
+    $testText | Out-Printer -Name ([string]$target.name) -ErrorAction Stop
+    $message = "Windows accepted the test page for '$($target.name)'. Check that a physical page came out."
+    Write-Info $message
+    return @{ ok=$true; windows_accepted=$true; printer_name=[string]$target.name; message=$message; submitted_at=(Get-Date).ToUniversalTime().ToString('o') }
+  } catch {
+    $message = 'Test print failed: ' + [string]$_.Exception.Message
+    Write-Info $message
+    return @{ ok=$false; windows_accepted=$false; printer_name=[string]$target.name; message=$message; submitted_at=(Get-Date).ToUniversalTime().ToString('o') }
+  }
 }
-function Refresh-Printers {
+function Update-PrinterCounts {
+  $script:ReportedQueueCount = [int]$script:Printers.Count
+  $script:ReportedPhysicalQueueCount = [int](@($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count)
+  if ($script:DeviceFacts -isnot [System.Collections.IDictionary]) {
+    $normalizedFacts = @{}
+    if ($null -ne $script:DeviceFacts) { foreach ($property in $script:DeviceFacts.PSObject.Properties) { $normalizedFacts[$property.Name] = $property.Value } }
+    $script:DeviceFacts = $normalizedFacts
+  }
+  $script:DeviceFacts.windows_printer_queue_count = $script:ReportedQueueCount
+  $script:DeviceFacts.physical_printer_queue_count = $script:ReportedPhysicalQueueCount
+  $script:DeviceFacts.diagnostics_status = if ($script:LastFullDiagnostics -gt [DateTime]::MinValue) { 'complete' } elseif ($script:DiagnosticsJob) { 'collecting' } else { 'pending' }
+  $script:DeviceFacts.printer_scan_at = (Get-Date).ToUniversalTime().ToString('o')
+}
+function Start-FullDiagnosticsCollection {
+  if ($script:DiagnosticsJob -and $script:DiagnosticsJob.State -eq 'Running') {
+    Write-Info 'Extended Windows diagnostics are already collecting in the background; printer checks and laptop commands remain active.'
+    return
+  }
+  if ($script:DiagnosticsJob) { try { Remove-Job -Job $script:DiagnosticsJob -Force -ErrorAction SilentlyContinue } catch { }; $script:DiagnosticsJob = $null }
+  $functionBody = (Get-Command Get-DeviceFacts -CommandType Function).Definition
+  $hardwareFunctionBody = (Get-Command Get-PrinterHardwareInventory -CommandType Function).Definition
+  $queueCount = [int]$script:Printers.Count
+  $physicalCount = [int](@($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count)
+  $worker = {
+    param($Body, $HardwareBody, $QueueCount, $PhysicalCount)
+    Set-Item -Path Function:Get-PrinterHardwareInventory -Value ([scriptblock]::Create([string]$HardwareBody))
+    $script:ReportedQueueCount = [int]$QueueCount
+    $script:ReportedPhysicalQueueCount = [int]$PhysicalCount
+    $script:Printers = @()
+    Set-Item -Path Function:Get-DeviceFacts -Value ([scriptblock]::Create([string]$Body))
+    Get-DeviceFacts
+  }
+  $script:DiagnosticsJob = Start-Job -ScriptBlock $worker -ArgumentList $functionBody,$hardwareFunctionBody,$queueCount,$physicalCount
+  $script:DiagnosticsJobStartedAt = Get-Date
+  $script:DeviceFacts.diagnostics_status = 'collecting'
+  $script:DeviceFacts.diagnostics_started_at = $script:DiagnosticsJobStartedAt.ToUniversalTime().ToString('o')
+  Write-Info 'Extended Windows hardware, network, BIOS, storage, driver and PrintService diagnostics started in the background. Printer scans and remote printer tests will continue while this runs.'
+}
+function Complete-FullDiagnosticsCollection {
+  if (-not $script:DiagnosticsJob) { return }
+  if ($script:DiagnosticsJob.State -eq 'Running') { return }
+  $job = $script:DiagnosticsJob
+  $script:DiagnosticsJob = $null
+  try {
+    if ($job.State -eq 'Completed') {
+      $received = @(Receive-Job -Job $job -ErrorAction Stop)
+      $result = $received | Where-Object { $_ -is [System.Collections.IDictionary] -and $_.Count -gt 0 } | Select-Object -Last 1
+      if ($null -eq $result) { throw 'The diagnostics worker returned no complete device-facts object.' }
+      $script:DeviceFacts = @{} + $result
+      # Re-scan the PnP devices in the main connector session so a phone-initiated
+      # scan that happened during the longer diagnostics job is not overwritten
+      # by an older hardware snapshot from the worker.
+      $script:DeviceFacts.printer_hardware_devices = @(Get-PrinterHardwareInventory)
+      $script:DeviceFacts.printer_hardware_device_count = [int]@($script:DeviceFacts.printer_hardware_devices).Count
+      $script:DeviceFacts.diagnostics_status = 'complete'
+      $script:DeviceFacts.diagnostics_completed_at = (Get-Date).ToUniversalTime().ToString('o')
+      Update-PrinterCounts
+      $script:LastFullDiagnostics = Get-Date
+      Show-DeviceFacts
+      try {
+        Send-Report 'online'
+        Write-Info 'FULL WINDOWS DIAGNOSTICS ACCEPTED BY SUPABASE · admin phone report updated.'
+      } catch {
+        Write-Info ('Full diagnostics were collected but the admin report could not be uploaded yet: ' + $_.Exception.Message)
+      }
+    } else {
+      $jobError = (Receive-Job -Job $job -ErrorAction SilentlyContinue 2>&1 | Out-String).Trim()
+      if (-not $jobError) { $jobError = 'The diagnostics worker stopped before returning a report.' }
+      $script:DeviceFacts.diagnostics_status = 'partial'
+      $script:DeviceFacts.diagnostics_error = $jobError.Substring(0,[Math]::Min(700,$jobError.Length))
+      $script:LastFullDiagnostics = Get-Date
+      Update-PrinterCounts
+      try { Send-Report 'online' } catch { Write-Info ('Could not upload the partial diagnostics status: ' + $_.Exception.Message) }
+      Write-Info ('Extended diagnostics did not complete: ' + $script:DeviceFacts.diagnostics_error)
+    }
+  } catch {
+    $message = [string]$_.Exception.Message
+    $script:DeviceFacts.diagnostics_status = 'partial'
+    $script:DeviceFacts.diagnostics_error = $message.Substring(0,[Math]::Min(700,$message.Length))
+    $script:LastFullDiagnostics = Get-Date
+    Update-PrinterCounts
+    try { Send-Report 'online' } catch { Write-Info ('Could not upload diagnostics error status: ' + $_.Exception.Message) }
+    Write-Info ('Extended diagnostics report problem: ' + $message)
+  } finally {
+    try { Remove-Job -Job $job -Force -ErrorAction SilentlyContinue } catch { }
+  }
+}
+function Refresh-Printers([switch]$FullDiagnostics) {
   $script:LastAttempt = Get-Date
-  # Printer discovery is a local Windows operation. Always show its results even
-  # when Supabase is rejecting the heartbeat, so the operator can still test queues.
+  Write-Info 'RUNNING WINDOWS PRINTER QUEUE SCAN · checking Windows print spooler queues, drivers, ports, device status, capabilities and pending jobs.'
   try {
     $script:Printers = @(Get-InstalledPrinters)
-    $script:DeviceFacts = Get-DeviceFacts
-    Write-Info ("Windows printer scan complete · {0} queue(s) · {1} physical candidates · {2} virtual queues" -f $script:Printers.Count,(@($script:Printers | Where-Object { -not $_.isVirtual }).Count),(@($script:Printers | Where-Object { $_.isVirtual }).Count))
+    $script:DeviceFacts.printer_hardware_devices = @(Get-PrinterHardwareInventory)
+    $script:DeviceFacts.printer_hardware_device_count = [int]@($script:DeviceFacts.printer_hardware_devices).Count
+    Update-PrinterCounts
+    Write-Info ("Windows printer scan complete · {0} queue(s) · {1} physical candidates · {2} virtual queues" -f $script:Printers.Count,(@($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count),(@($script:Printers | Where-Object { $_.isVirtual -or $_.queueKind -eq 'virtual' }).Count))
     Show-Printers
-    if (-not $script:BackgroundMode -or -not $script:HasShownFullDiagnostics) {
-      Show-DeviceFacts
-      $script:HasShownFullDiagnostics = $true
-    }
-  }
-  catch {
+  } catch {
     Write-Info ("Windows printer discovery problem: {0}" -f $_.Exception.Message)
     return
   }
 
+  # Send queue discovery immediately. Do not hold the first admin heartbeat hostage
+  # while slow CIM / BIOS / Device Manager queries are still running.
   try {
     Send-Report 'online'
-    Write-Info ("Supabase heartbeat accepted · {0} Windows queue(s), {1} physical candidate(s) · last check {2}" -f $script:Printers.Count,(@($script:Printers | Where-Object { -not $_.isVirtual }).Count),(Get-Date).ToString('HH:mm:ss'))
-    Process-QueuedPrintJob
-  }
-  catch {
+    Write-Info ("PRINTER INVENTORY REPORT ACCEPTED · {0} queue(s), {1} physical candidate(s) · {2}" -f $script:Printers.Count,$script:ReportedPhysicalQueueCount,(Get-Date).ToString('HH:mm:ss'))
+  } catch {
     Write-Info ("Connection problem: {0}" -f $_.Exception.Message)
+  }
+
+  if ($FullDiagnostics -or (-not $script:DiagnosticsJob -and $script:LastFullDiagnostics -eq [DateTime]::MinValue) -or ((Get-Date)-$script:LastFullDiagnostics).TotalSeconds -ge 900) {
+    Start-FullDiagnosticsCollection
+  }
+  Process-QueuedPrintJob
+}
+function Complete-AgentCommand($Command, [string]$Status, [hashtable]$Result) {
+  try {
+    Invoke-AgentRpc 'complete_printkiosk_agent_command_v1' @{
+      p_device_id = [string]$script:Config.deviceId
+      p_secret_hash = (Get-SecretHash)
+      p_command_id = [string]$Command.command_id
+      p_status = $Status
+      p_result = $Result
+    } | Out-Null
+  } catch { Write-Info ('Could not return the printer command result to the admin phone: ' + $_.Exception.Message) }
+}
+function Process-AgentCommand {
+  if (((Get-Date)-$script:LastCommandPoll).TotalSeconds -lt 3) { return }
+  $script:LastCommandPoll = Get-Date
+  $command = $null
+  try {
+    $command = Invoke-AgentRpc 'poll_printkiosk_agent_command_v1' @{
+      p_device_id = [string]$script:Config.deviceId
+      p_secret_hash = (Get-SecretHash)
+    }
+    if (-not $command -or -not $command.command_id) { return }
+    Write-Info ("ADMIN PHONE COMMAND RECEIVED · {0}" -f [string]$command.command_type)
+    switch ([string]$command.command_type) {
+      'scan_printers' {
+        $script:Printers = @(Get-InstalledPrinters)
+        $script:DeviceFacts.printer_hardware_devices = @(Get-PrinterHardwareInventory)
+        $script:DeviceFacts.printer_hardware_device_count = [int]@($script:DeviceFacts.printer_hardware_devices).Count
+        Update-PrinterCounts
+        Send-Report 'online'
+        Write-Info ('ADMIN-REQUESTED INVENTORY REPORT ACCEPTED · {0} Windows queue(s).' -f $script:Printers.Count)
+        $physical = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' })
+        $scanMessage = if ($physical.Count -gt 0) { 'Windows scan completed and physical printer candidate(s) were found.' } else { 'Windows scan completed. No physical printer queue is installed; virtual queues were excluded.' }
+        $result = @{ queue_count=[int]$script:Printers.Count; physical_count=[int]$physical.Count; virtual_count=[int](@($script:Printers | Where-Object { $_.isVirtual -or $_.queueKind -eq 'virtual' }).Count); printer_names=@($script:Printers | ForEach-Object { [string]$_.name }); scanned_at=(Get-Date).ToUniversalTime().ToString('o'); message=$scanMessage }
+        Complete-AgentCommand $command 'completed' $result
+        Write-Info ('ADMIN PRINTER SCAN COMPLETE · ' + $result.message)
+      }
+      'full_diagnostics' {
+        # A full refresh always includes a fresh Windows printer queue/driver scan first.
+        $script:Printers = @(Get-InstalledPrinters)
+        $script:DeviceFacts.printer_hardware_devices = @(Get-PrinterHardwareInventory)
+        $script:DeviceFacts.printer_hardware_device_count = [int]@($script:DeviceFacts.printer_hardware_devices).Count
+        Update-PrinterCounts
+        Send-Report 'online'
+        Write-Info ('FULL REFRESH · printer inventory report accepted · {0} queue(s), {1} physical candidate(s).' -f $script:Printers.Count,$script:ReportedPhysicalQueueCount)
+        Start-FullDiagnosticsCollection
+        Complete-AgentCommand $command 'completed' @{ diagnostics_status='collecting'; printer_scan_completed=$true; queue_count=[int]$script:Printers.Count; physical_count=[int]$script:ReportedPhysicalQueueCount; started_at=(Get-Date).ToUniversalTime().ToString('o'); message='Fresh Windows printer scan accepted. Extended hardware diagnostics are now collecting in the background.' }
+      }
+      'test_printer' {
+        $script:Printers = @(Get-InstalledPrinters)
+        $script:DeviceFacts.printer_hardware_devices = @(Get-PrinterHardwareInventory)
+        $script:DeviceFacts.printer_hardware_device_count = [int]@($script:DeviceFacts.printer_hardware_devices).Count
+        Update-PrinterCounts
+        $targetName = [string]$command.printer_name
+        $targetIndex = -1
+        $physical = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' })
+        for ($i=0; $i -lt $physical.Count; $i++) { if ([string]::Equals([string]$physical[$i].name,$targetName,[StringComparison]::OrdinalIgnoreCase)) { $targetIndex=$i; break } }
+        if ($targetIndex -lt 0) {
+          $testResult = @{ ok=$false; windows_accepted=$false; printer_name=$targetName; message='The selected physical printer queue is no longer installed. Test stopped; run a fresh printer scan.' }
+        } else {
+          $testResult = Send-TestPage ($targetIndex + 1)
+        }
+        try { Send-Report 'online' } catch { Write-Info ('Test result was created but the general inventory heartbeat failed: ' + $_.Exception.Message) }
+        Complete-AgentCommand $command $(if($testResult.ok){'completed'}else{'failed'}) $testResult
+        Write-Info ('ADMIN-REQUESTED PHYSICAL PRINTER TEST · ' + [string]$testResult.message)
+      }
+      default {
+        Complete-AgentCommand $command 'failed' @{ message='This connector version does not support the requested command.' }
+        Write-Info ('Unsupported admin command: ' + [string]$command.command_type)
+      }
+    }
+  } catch {
+    $commandError = [string]$_.Exception.Message
+    if ($command -and $command.command_id) {
+      Complete-AgentCommand $command 'failed' @{ message=$commandError.Substring(0,[Math]::Min(700,$commandError.Length)); failed_at=(Get-Date).ToUniversalTime().ToString('o') }
+    }
+    Write-Info ('Admin phone printer command failed: ' + $commandError)
   }
 }
 
@@ -601,7 +822,7 @@ try {
   if ([string]$script:Config.agentSecret.Length -lt 32) { throw 'The computer pairing key is incomplete. Download a fresh connector.' }
   if ($TestPrinter) {
     $script:Printers = @(Get-InstalledPrinters)
-    $physicalPrinters = @($script:Printers | Where-Object { -not $_.isVirtual })
+    $physicalPrinters = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' })
     $targetIndex = -1
     for ($i = 0; $i -lt $physicalPrinters.Count; $i++) { if ([string]::Equals([string]$physicalPrinters[$i].name, $TestPrinter, [StringComparison]::OrdinalIgnoreCase)) { $targetIndex = $i; break } }
     if ($targetIndex -lt 0) { Show-Printers; throw "No physical printer queue named '$TestPrinter' was found. No heartbeat or customer job was started." }
@@ -622,8 +843,9 @@ try {
   Write-Info 'Starting the secure PrintKiosk heartbeat and checking the shop printer queue...'
   Write-Info 'The connector keeps the pairing secret on this laptop and downloads customer PDFs only when an owner-approved job is queued.'
   Write-Info '------------------------------------------------------'
-  Refresh-Printers
-  $physicalCount = @($script:Printers | Where-Object { -not $_.isVirtual }).Count
+  $script:DeviceFacts = @{ host_name=[string]$env:COMPUTERNAME; diagnostics_status='pending'; collection_source='Windows connector staged diagnostics' }
+  Refresh-Printers -FullDiagnostics
+  $physicalCount = @($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count
   if ($physicalCount -eq 0) {
     Write-Info 'No physical printer queue is installed yet. Virtual queues (Fax, XPS and Print to PDF) cannot receive customer jobs.'
     Write-Info 'Install the official printer driver and add the USB or Wi-Fi printer in Windows. PrintKiosk will discover it on the next check.'
@@ -632,11 +854,13 @@ try {
   if ($script:BackgroundMode) {
     Write-Info 'Background connector installed. It starts at Windows sign-in and checks printer queues and approved jobs every 20 seconds.'
     while ($true) {
+      Complete-FullDiagnosticsCollection
+      Process-AgentCommand
       if (((Get-Date) - $script:LastAttempt).TotalSeconds -ge $IntervalSeconds) { Refresh-Printers }
-      Start-Sleep -Seconds 2
+      Start-Sleep -Seconds 1
     }
   } else {
-    if (@($script:Printers | Where-Object { -not $_.isVirtual }).Count -gt 0) {
+    if (@($script:Printers | Where-Object { -not $_.isVirtual -and $_.queueKind -ne 'virtual' }).Count -gt 0) {
       $choice = Read-Host ('Enter a physical printer number (1-' + $physicalCount + ') to send a test page now, or press Enter to skip')
       if ($choice -match '^\d+$') { Send-TestPage ([int]$choice) } elseif ($choice.Trim()) { Write-Info ('Enter a number from 1 to ' + $physicalCount + ', or press Enter to skip.') }
     }
@@ -645,6 +869,8 @@ try {
     Write-Info 'Commands: list | refresh | test 1 | help | quit. Use physical printer numbers only; virtual queues are blocked.'
     $buffer = ''
     while ($true) {
+      Complete-FullDiagnosticsCollection
+      Process-AgentCommand
       if (((Get-Date) - $script:LastAttempt).TotalSeconds -ge $IntervalSeconds) { Refresh-Printers }
       if ([Console]::KeyAvailable) {
         $key = [Console]::ReadKey($true)
@@ -677,6 +903,7 @@ try {
     }
   }
   Write-Info 'Check the internet connection and the Windows printer settings.'
+  if ($script:DiagnosticsJob) { try { Stop-Job -Job $script:DiagnosticsJob -ErrorAction SilentlyContinue; Remove-Job -Job $script:DiagnosticsJob -Force -ErrorAction SilentlyContinue } catch { } }
   if (-not $script:BackgroundMode) { Read-Host 'Press Enter to close' }
   exit 1
 }
